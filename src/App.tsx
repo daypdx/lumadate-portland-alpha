@@ -745,9 +745,7 @@ Public meet area: ${canonical.meetArea}
 Date: ${formatPlanDate(intake.dateStart)}
 
 Stops:
-${stops}
-
-Why it fits: ${ranked.reasons[0] ?? ranked.plan.shortPitch}`
+${stops}`
 }
 
 function toDateTimeLocal(date: Date): string {
@@ -1248,6 +1246,8 @@ function App() {
   const aiFeatureMode = getAiFeatureMode(window.location.search)
   const [started, setStarted] = useState(false)
   const [experienceMode, setExperienceMode] = useState<'personal' | 'demo'>('personal')
+  const [storageBlocked, setStorageBlocked] = useState(false)
+  const sessionConsent = useRef(false)
   const [acknowledged, setAcknowledged] = useState(false)
   const [acknowledgementOpen, setAcknowledgementOpen] = useState(false)
   const [hasChosenPlan, setHasChosenPlan] = useState(false)
@@ -1301,16 +1301,26 @@ function App() {
     venueSuggestionsByPlan,
   ])
 
-  useEffect(() => {
-    localStorage.setItem(storageKeys.intake, JSON.stringify(intakeForStorage(intake)))
-  }, [intake])
+  const pendingSave = useRef<SavedItinerary | null>(null)
+  function remember(key: string, value: unknown) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value))
+      return true
+    } catch {
+      setStorageBlocked(true)
+      return false
+    }
+  }
 
+  useEffect(() => { remember(storageKeys.intake, intakeForStorage(intake)) }, [intake])
+  useEffect(() => { remember(storageKeys.reminders, reminders) }, [reminders])
   useEffect(() => {
-    localStorage.setItem(storageKeys.reminders, JSON.stringify(reminders))
-  }, [reminders])
-
-  useEffect(() => {
-    localStorage.setItem(storageKeys.saved, JSON.stringify(saved))
+    const persisted = remember(storageKeys.saved, saved)
+    const requested = pendingSave.current
+    pendingSave.current = null
+    if (requested && saved.some((entry) => entry.id === requested.id)) {
+      showToast(persisted ? `${requested.title} saved for later` : 'Kept in this tab only')
+    }
   }, [saved])
 
   useEffect(() => () => aiGenerationCoordinator.invalidate(), [aiGenerationCoordinator])
@@ -1454,8 +1464,8 @@ function App() {
       anchorMapsLink: canonical.anchorPlace?.mapsLink,
       savedAt: new Date().toISOString(),
     }
+    pendingSave.current = record
     setSaved((current) => [record, ...current.filter((item) => item.planId !== ranked.plan.id)])
-    showToast(`${ranked.plan.title} saved for later`)
   }
 
   async function showItinerary() {
@@ -1566,7 +1576,12 @@ function App() {
   }
 
   function requireAcknowledgement(action: () => void, trigger?: HTMLButtonElement) {
-    if (sessionStorage.getItem(acknowledgementKey) === 'true') {
+    try {
+      if (sessionStorage.getItem(acknowledgementKey) === 'true') sessionConsent.current = true
+    } catch {
+      // The guest can still consent in this tab when storage is disabled.
+    }
+    if (sessionConsent.current) {
       action()
       return
     }
@@ -1578,7 +1593,12 @@ function App() {
 
   function continueAcknowledgedAction() {
     if (!acknowledged) return
-    sessionStorage.setItem(acknowledgementKey, 'true')
+    sessionConsent.current = true
+    try {
+      sessionStorage.setItem(acknowledgementKey, 'true')
+    } catch {
+      // Use the in-memory acknowledgement until this page closes.
+    }
     const action = pendingAcknowledgedActionRef.current
     pendingAcknowledgedActionRef.current = null
     setAcknowledgementOpen(false)
@@ -1600,9 +1620,15 @@ function App() {
 
   function clearDemoData() {
     aiGenerationCoordinator.invalidate()
-    localStorage.removeItem(storageKeys.intake)
-    localStorage.removeItem(storageKeys.saved)
-    localStorage.removeItem(storageKeys.reminders)
+    let cleared = true
+    try {
+      localStorage.removeItem(storageKeys.intake)
+      localStorage.removeItem(storageKeys.saved)
+      localStorage.removeItem(storageKeys.reminders)
+    } catch {
+      cleared = false
+      setStorageBlocked(true)
+    }
     const nextIntake = createDefaultIntake()
     intakeRef.current = nextIntake
     setIntake(nextIntake)
@@ -1611,7 +1637,7 @@ function App() {
     setAiComposition(null)
     setSaved([])
     setReminders(defaultReminders)
-    showToast('Planning data cleared')
+    showToast(cleared ? 'Full planner data cleared' : 'Reset this tab only. Browser data could not be cleared.')
   }
 
   if (!started) {
@@ -1660,6 +1686,9 @@ function App() {
         </button>
       </header>
 
+      {storageBlocked && (
+        <p className="demo-profile-banner" role="status">Storage unavailable. Changes may be lost when this tab closes.</p>
+      )}
       {experienceMode === 'demo' && (
         <div className="demo-profile-banner" role="status">
           <strong>Demo profile</strong>
@@ -1716,21 +1745,24 @@ function App() {
             />
           )}
 
-          {tab === 'adjust' && (
-            <AdjustPanel
-              ranked={active}
-              rankedPlans={allRankedPlans}
-              intake={intake}
-              venuesByPlan={adjustVenueByPlan}
-              message={adjustmentMessage}
-              onAdjust={setAdjustmentMessage}
-              onSelect={setActiveId}
-              onGoItinerary={() => openPlan()}
-              onReviewVenue={() => setTab('venue')}
-              selectedVenue={selectedVenueMatch}
-              onOpenLate={() => setSheet('late')}
-              onOpenExit={() => setSheet('exit')}
-            />
+          {/* Keep an unapproved suggestion while the same itinerary is being inspected. */}
+          {hasChosenPlan && tab !== 'plan' && tab !== 'options' && (
+            <div hidden={tab !== 'adjust'} key={active.plan.id}>
+              <AdjustPanel
+                ranked={active}
+                rankedPlans={allRankedPlans}
+                intake={intake}
+                venuesByPlan={adjustVenueByPlan}
+                message={adjustmentMessage}
+                onAdjust={setAdjustmentMessage}
+                onSelect={setActiveId}
+                onGoItinerary={() => openPlan()}
+                onReviewVenue={() => setTab('venue')}
+                selectedVenue={selectedVenueMatch}
+                onOpenLate={() => setSheet('late')}
+                onOpenExit={() => setSheet('exit')}
+              />
+            </div>
           )}
 
           {tab === 'venue' && (
@@ -1998,6 +2030,7 @@ function AlphaFooter({ compact = false }: { compact?: boolean }) {
     <footer className="alpha-footer">
       {!compact && <span>Portland controlled alpha. Plans use demonstration data and provider handoffs.</span>}
       <nav aria-label="Alpha information">
+        <a href="./">Quick planner</a>
         <a href="privacy.html">Privacy</a>
         <a href="terms.html">Terms</a>
         <a href="support.html">Support</a>
@@ -2025,7 +2058,6 @@ function IntakeWizard({
   onGenerate: (trigger: HTMLButtonElement) => void
 }) {
   const [step, setStep] = useState(0)
-  const [isBuilding, setIsBuilding] = useState(false)
   const [customBudget, setCustomBudget] = useState(!budgetOptions.some((option) => option.value === intake.budgetMax))
   const [customDateTime, setCustomDateTime] = useState(false)
   const [showFoodLimits, setShowFoodLimits] = useState(false)
@@ -2072,9 +2104,8 @@ function IntakeWizard({
   }
 
   function buildPlan(event: ReactMouseEvent<HTMLButtonElement>) {
-    const trigger = event.currentTarget
-    setIsBuilding(true)
-    window.setTimeout(() => onGenerate(trigger), 700)
+    // Keep the review step and its trigger mounted until consent succeeds.
+    onGenerate(event.currentTarget)
   }
 
   function applyDatePreset(preset: DatePresetValue) {
@@ -2093,23 +2124,6 @@ function IntakeWizard({
       end.setMinutes(end.getMinutes() + minutes)
       onChange('dateEnd', toDateTimeLocal(end))
     }
-  }
-
-  if (isBuilding) {
-    return (
-      <section className="surface intake-wizard building-screen" aria-live="polite">
-        <div className="section-heading">
-          <span className="eyebrow">Building your plan</span>
-          <h2>Turning clues into an easy win.</h2>
-          <p>LumaDate is ranking the vibe, budget, timing, public meet point, and backup.</p>
-        </div>
-        <div className="building-checklist">
-          {['Matching the vibe', 'Keeping the meet point public', 'Checking budget and timing', 'Adding a backup'].map((item) => (
-            <span key={item}>✓ {item}</span>
-          ))}
-        </div>
-      </section>
-    )
   }
 
   return (
@@ -2585,7 +2599,7 @@ function WizardProgress({
         <span>Step {activeStep + 1} of {labels.length}</span>
         <strong>{nextTitle ? `Next: ${nextTitle}` : 'Ready to build your plan.'}</strong>
       </div>
-      <div className="wizard-progress" aria-label="Planning progress" style={{ '--progress': progress } as React.CSSProperties}>
+      <div className="wizard-progress" aria-label="Planning progress" style={{ '--progress': progress, '--step-count': labels.length } as React.CSSProperties}>
         {labels.map((label, index) => {
           const state = index < activeStep ? 'done' : index === activeStep ? 'active' : 'future'
           return (

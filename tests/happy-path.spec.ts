@@ -6,7 +6,7 @@ async function acknowledgeAndEnter(
   path = '/',
 ) {
   await page.addInitScript(() => sessionStorage.setItem('lumadate-alpha-acknowledged', 'true'))
-  await page.goto(path)
+  await page.goto(path === '/' ? '/?mode=full' : path)
   await page.getByRole('button', { name: buttonName }).click()
 }
 
@@ -37,7 +37,7 @@ async function generatePearlJazzPlan(page: Page, path: '/' | '/?aiPreview=mock')
 }
 
 test('example previews value before acknowledgement and protected actions preserve the destination', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?mode=full')
   await expect(page.getByText('Portland controlled alpha').first()).toBeVisible()
   await expect(page.locator('.welcome-hero-preview')).toHaveCount(0)
   await expect(page.getByText('No account or GPS')).toHaveCount(0)
@@ -55,7 +55,7 @@ test('example previews value before acknowledgement and protected actions preser
   await expect(page.getByRole('dialog', { name: 'Before you continue' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Where and when?' })).toBeVisible()
 
-  await page.goto('/')
+  await page.goto('/?mode=full')
   await previewButton.click()
   await expect(page.getByText('Demo profile')).toBeVisible()
   await expect(page.getByRole('heading', { name: "Here's the strongest match for your request." })).toBeVisible()
@@ -509,6 +509,11 @@ test('Concierge withholds private details and requires approval before changing 
   await page.getByRole('button', { name: 'Send' }).click()
   const proposal = page.getByLabel('Proposed itinerary change')
   await expect(proposal).toBeVisible()
+  const nav = page.getByRole('navigation', { name: 'LumaDate navigation' })
+  await nav.getByRole('button', { name: 'Itinerary' }).click()
+  await nav.getByRole('button', { name: 'Adjust', exact: true }).click()
+  await expect(proposal).toBeVisible()
+  await expect(transcript).toContainText('Private details withheld.')
   const proposedPlan = proposal.locator('.concierge-plan.after')
   const proposedPlanId = await proposedPlan.getAttribute('data-plan-id')
   const proposedVenueId = await proposedPlan.getAttribute('data-venue-id')

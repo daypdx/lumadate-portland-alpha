@@ -1,6 +1,6 @@
 # LumaDate Portland Alpha
 
-Controlled Portland web alpha for LumaDate, an intake-based date itinerary planner. This repository is the canonical source for the public alpha and deploys automatically through GitHub Pages after verification passes.
+Controlled Portland web alpha for LumaDate, a guest-first date itinerary planner. This repository is the canonical source for the public alpha and deploys automatically through GitHub Pages after verification passes.
 
 ## Alpha boundaries
 
@@ -9,6 +9,14 @@ Controlled Portland web alpha for LumaDate, an intake-based date itinerary plann
 - Place, route, crowd, and weather details are demonstrations or provider handoffs that must be verified.
 - Starting-area input is not retained in browser storage or included in public plan text.
 - Search indexing is disabled while the alpha is controlled.
+
+## Entry points
+
+- `/` opens an editable sample built from the Portland venue catalog. Quick edits propose changes; applying a change updates the route and invitation. Only explicit bookmarks persist.
+- `/#guided` starts with preferences. `/#ideas` starts with comparison. Both use the same quick planner and saved list.
+- `/?mode=full` opens the full planner, including its original saved plans, preferences, safety tools and mock concierge. Existing `?aiPreview=mock` links still use that planner. These paths are relative to the Pages project directory.
+
+Quick suggestions are local rules, not live venue searches. Invitation text is derived from the selected stops and timing, not the user's budget or the internal matching reasons.
 
 ## Local development
 

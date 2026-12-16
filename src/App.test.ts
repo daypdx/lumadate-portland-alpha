@@ -196,6 +196,10 @@ describe('Portland alpha planning safeguards', () => {
     for (const ranked of rankPlans(intake)) {
       const canonical = canonicalPlanFor(ranked, intake)
       const invite = inviteTextFor(ranked, intake, 'Want to try this plan?')
+      const privateReason = 'Fits your $150 total-date budget.'
+      const shared = inviteTextFor({ ...ranked, reasons: [privateReason] }, intake, 'Want to try this plan?')
+      expect(shared).not.toContain(privateReason)
+      expect(shared).not.toContain('Why it fits:')
       const safety = safetyText(ranked, intake)
 
       expect(new Set(canonical.stops.map((stop) => stop.id)).size).toBe(canonical.stops.length)

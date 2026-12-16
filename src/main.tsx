@@ -1,10 +1,26 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// Each entry owns its stylesheet and loads only the planner it needs.
+const query = new URLSearchParams(window.location.search)
+const detailed = query.get('mode') === 'full' || query.has('aiPreview')
+const root = createRoot(document.getElementById('root')!)
+
+async function start() {
+  if (detailed) await import('./index.css')
+  const { default: Planner } = detailed ? await import('./App') : await import('./PlanFirst')
+  root.render(
+    <StrictMode>
+      <Planner />
+    </StrictMode>,
+  )
+}
+
+void start().catch(() => {
+  root.render(
+    <p>
+      LumaDate couldn’t load. <a href="./">Try again</a> or{' '}
+      <a href="?mode=full">open the full planner</a>.
+    </p>,
+  )
+})
