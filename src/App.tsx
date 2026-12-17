@@ -1,7 +1,8 @@
 import { type FormEvent, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from 'react'
 import plansJson from './data/datePlans.json'
 import { recommendablePortlandVenues, type CuratedVenue, type CuratedVenueKind } from './data/portlandVenues'
-import lumaDateEmblem from './assets/lumadate-emblem.png'
+import { GuideCover, GuideHeader, GuideNav, PlanPrint } from './FullGuide'
+import { PlanIcon } from './PlanIcon'
 import {
   findAreaPairing,
   findVenueBackup,
@@ -257,20 +258,20 @@ const budgetOptions = [
   {
     label: 'Keep it easy',
     value: 70,
-    range: 'Up to $50-$70 total',
-    description: 'Casual, thoughtful, low-pressure: coffee, dessert, casual bites.',
+    range: 'Up to $70 total',
+    description: 'Coffee, dessert or casual bites.',
   },
   {
     label: 'Comfortable',
     value: 120,
-    range: '$50-$120 total',
-    description: 'Dinner or drinks plus a simple activity.',
+    range: 'Up to $120 total',
+    description: 'Dinner and a simple activity.',
   },
   {
     label: 'Treat night',
     value: 250,
-    range: '$120-$250 total',
-    description: 'Elevated spots, tickets, cocktails/mocktails, or a special moment.',
+    range: 'Up to $250 total',
+    description: 'Tickets or a special meal.',
   },
 ] as const
 
@@ -1254,9 +1255,10 @@ function App() {
   const [tab, setTab] = useState<Tab>('plan')
   const [intake, setIntake] = useState<Intake>(() => normalizeIntake(parseStored(storageKeys.intake, defaultIntake)))
   const [activeId, setActiveId] = useState('portland-park-restaurant-walk')
-  const [sheet, setSheet] = useState<Sheet>(null)
+  const [sheet, setVisibleSheet] = useState<Sheet>(null)
   const [lateMinutes, setLateMinutes] = useState(10)
   const [copied, setCopied] = useState('')
+  const toastTimer = useRef<number | undefined>(undefined)
   const [adjustmentMessage, setAdjustmentMessage] = useState('')
   const [inviteDraft, setInviteDraft] = useState(inviteStarters[1])
   const [reminders, setReminders] = useState<ReminderSettings>(() =>
@@ -1434,8 +1436,14 @@ function App() {
   }
 
   function showToast(label: string) {
+    window.clearTimeout(toastTimer.current)
     setCopied(label)
-    window.setTimeout(() => setCopied(''), 6000)
+    toastTimer.current = window.setTimeout(() => setCopied(''), 6000)
+  }
+
+  function setSheet(next: Sheet) {
+    setCopied('')
+    setVisibleSheet(next)
   }
 
   function selectedVenueFor(ranked: RankedPlan): CuratedVenueMatch | undefined {
@@ -1473,8 +1481,6 @@ function App() {
     if (aiFeatureMode === 'deterministic') {
       invalidateAiComposition(intakeRef.current)
       setTab('options')
-      showToast('Plans generated - pick one to inspect.')
-      window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0)
       return
     }
 
@@ -1508,18 +1514,13 @@ function App() {
       },
     )
     if (!applied) return
-    window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0)
   }
 
   function openPlan(ranked = active) {
+    setCopied('')
     setActiveId(ranked.plan.id)
     setHasChosenPlan(true)
     setTab('itinerary')
-    showToast('Itinerary opened.')
-    window.setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      document.querySelector<HTMLElement>('.itinerary')?.focus()
-    }, 0)
   }
 
   function selectVenue(venueId: string) {
@@ -1572,7 +1573,6 @@ function App() {
     setActiveId(rankPlans(nextIntake)[0]?.plan.id ?? 'portland-park-restaurant-walk')
     setStarted(true)
     setTab('plan')
-    showToast('Planning flow opened.')
   }
 
   function requireAcknowledgement(action: () => void, trigger?: HTMLButtonElement) {
@@ -1614,8 +1614,6 @@ function App() {
     setActiveId(rankPlans(nextIntake)[0]?.plan.id ?? 'portland-park-restaurant-walk')
     setStarted(true)
     setTab('options')
-    showToast('Clearly labeled example loaded.')
-    window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0)
   }
 
   function clearDemoData() {
@@ -1640,59 +1638,35 @@ function App() {
     showToast(cleared ? 'Full planner data cleared' : 'Reset this tab only. Browser data could not be cleared.')
   }
 
+  // Route changes start at the page heading; dismissing a sheet returns to its trigger.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    if (started) document.querySelector<HTMLElement>('.planner-column h1:not([hidden] *)')?.focus({ preventScroll: true })
+  }, [started, tab])
+
   if (!started) {
     return (
       <main className="welcome">
-        <section className="welcome-panel">
-          <span className="alpha-badge">Portland controlled alpha</span>
-          <div className="brand-lockup">
-            <span className="brand-mark image-mark">
-              <img src={lumaDateEmblem} alt="" />
-            </span>
-            <span>LumaDate</span>
-          </div>
-          <p className="landing-promise">A Portland date plan you can actually use tonight.</p>
-          <h1>Plan a great Portland date in minutes.</h1>
-          <p>Tell us the area, vibe, and budget. We'll build three practical plans with real places, a public meet point, and an easy backup.</p>
-          <div className="welcome-actions">
-            <button type="button" className="primary" onClick={() => requestEntry('personal')}>
-              Build my plan
-            </button>
-            <button type="button" className="secondary" onClick={() => requestEntry('demo')}>
-              Preview an example
-            </button>
-          </div>
-          <AlphaFooter compact />
-        </section>
+        <GuideHeader />
+        <GuideCover onBuild={() => requestEntry('personal')} onExample={() => requestEntry('demo')} />
+        <AlphaFooter compact />
       </main>
     )
   }
 
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <div>
-          <div className="brand-lockup">
-            <span className="brand-mark image-mark">
-              <img src={lumaDateEmblem} alt="" />
-            </span>
-            <span>LumaDate</span>
-          </div>
-          <span className="topbar-alpha">Portland controlled alpha</span>
-          <p>Thoughtful date plans without the stress.</p>
-        </div>
-        <button type="button" className="ghost" onClick={() => setSheet('saved')}>
-          Saved ({saved.length})
-        </button>
-      </header>
-
+      <GuideHeader saved={saved.length} onSaved={() => setSheet('saved')} onHome={() => setStarted(false)} />
+      {!sheet && hasChosenPlan && tab !== 'plan' && (
+        <GuideNav active={tab} safety={intake.safetyShareEnabled} onSelect={setTab} />
+      )}
       {storageBlocked && (
         <p className="demo-profile-banner" role="status">Storage unavailable. Changes may be lost when this tab closes.</p>
       )}
       {experienceMode === 'demo' && (
         <div className="demo-profile-banner" role="status">
-          <strong>Demo profile</strong>
-          <span>These answers and results are examples, not your data.</span>
+          <div><strong>Demo profile</strong> <span>Example answers and plans.</span></div>
+          <button type="button" className="ghost" onClick={() => requestEntry('personal')}>Build my plan <PlanIcon name="arrow" size={16} /></button>
         </div>
       )}
 
@@ -1712,6 +1686,7 @@ function App() {
 
           {tab === 'options' && (
             <ResultsPanel
+              onEdit={() => setTab('plan')}
               rankedPlans={rankedPlans}
               intake={intake}
               aiComposition={aiComposition}
@@ -1729,14 +1704,8 @@ function App() {
               ranked={active}
               intake={intake}
               onOpenSheet={setSheet}
-              onGoAdjust={() => {
-                setTab('adjust')
-                window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0)
-              }}
-              onCompare={() => {
-                setTab('options')
-                window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0)
-              }}
+              onGoAdjust={() => setTab('adjust')}
+              onCompare={() => setTab('options')}
               inviteDraft={inviteDraft}
               adjustmentMessage={adjustmentMessage}
               copied={copied}
@@ -1801,26 +1770,6 @@ function App() {
           </aside>
         )}
       </section>
-
-      {!sheet && hasChosenPlan && tab !== 'plan' && (
-        <nav className="bottom-nav" aria-label="LumaDate navigation">
-          {[
-            ['itinerary', 'Itinerary'],
-            ['adjust', 'Adjust'],
-            ['alerts', 'Alerts'],
-          ].map(([value, label]) => (
-            <button
-              type="button"
-              key={value}
-              className={tab === value || (value === 'adjust' && tab === 'venue') ? 'active' : ''}
-              aria-current={tab === value || (value === 'adjust' && tab === 'venue') ? 'page' : undefined}
-              onClick={() => setTab(value as Tab)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-      )}
 
       <div className="toast-region" role="status" aria-live="polite" aria-atomic="true">
         {copied && <div className="toast">{copied}</div>}
@@ -2028,9 +1977,8 @@ function AlphaAcknowledgementDialog({
 function AlphaFooter({ compact = false }: { compact?: boolean }) {
   return (
     <footer className="alpha-footer">
-      {!compact && <span>Portland controlled alpha. Plans use demonstration data and provider handoffs.</span>}
+      <span>{compact ? 'Full planner · Portland, Oregon' : 'Portland controlled alpha. Demo data only. Verify details directly.'}</span>
       <nav aria-label="Alpha information">
-        <a href="./">Quick planner</a>
         <a href="privacy.html">Privacy</a>
         <a href="terms.html">Terms</a>
         <a href="support.html">Support</a>
@@ -2076,7 +2024,8 @@ function IntakeWizard({
   useEffect(() => {
     if (previousStepRef.current !== step) {
       previousStepRef.current = step
-      window.requestAnimationFrame(() => stepHeadingRef.current?.focus())
+      window.scrollTo(0, 0)
+      stepHeadingRef.current?.focus({ preventScroll: true })
     }
   }, [step])
 
@@ -2088,12 +2037,10 @@ function IntakeWizard({
     }
     if (step === 0 && !intake.dateStart) applyDatePreset(0)
     setStep((current) => Math.min(current + 1, steps.length - 1))
-    window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0)
   }
 
   function previousStep() {
     setStep((current) => Math.max(current - 1, 0))
-    window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0)
   }
 
   function addClue(clue: string) {
@@ -2127,434 +2074,418 @@ function IntakeWizard({
   }
 
   return (
-    <section className="surface intake-wizard">
-      <div className="section-heading">
-        <span className="eyebrow">Planning flow</span>
-          <h2 ref={stepHeadingRef} tabIndex={-1}>{wizardTitles[step]}</h2>
+    <div className="guide-setup">
+      <WizardProgress labels={steps} activeStep={step} onEdit={setStep} />
+      <aside className="brief-column">
+        <LiveBrief intake={intake} />
+      </aside>
+      <section className="surface intake-wizard">
+        <div className="section-heading">
+          <span className="eyebrow">Step {step + 1} of {steps.length}</span>
+          <h1 ref={stepHeadingRef} tabIndex={-1}>{wizardTitles[step]}</h1>
           <p>{wizardCopy[step]}</p>
         </div>
-
-      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        Step {step + 1} of {steps.length}: {wizardTitles[step]}
-      </span>
-
-      <WizardProgress labels={steps} activeStep={step} onEdit={setStep} nextTitle={wizardTitles[step + 1]} />
-
-      {step === 0 && (
-        <div className="wizard-step">
-          <div className="step-section-heading">
-            <span className="eyebrow">Where</span>
-            <h3>Choose a public planning area.</h3>
-          </div>
-          <div className="form-grid">
-            <label>
-              Starting area
-              <input
-                value={intake.startLocation}
-                aria-describedby="starting-area-help starting-area-notice"
-                onChange={(event) => {
-                  setLocationNotice('')
-                  onChange('startLocation', event.target.value)
-                }}
-                placeholder="City or neighborhood"
-                autoComplete="off"
-              />
-              <small id="starting-area-help">City or neighborhood only, never a street address.</small>
-              {locationNotice && (
-                <span id="starting-area-notice" className="privacy-correction" role="alert">
-                  {locationNotice}
-                </span>
-              )}
-            </label>
-            <label>
-              Planning area
-              <select value={intake.dateArea} onChange={(event) => onChange('dateArea', event.target.value)}>
-                {portlandAreaOptions.map((area) => <option key={area} value={area}>{area}</option>)}
-              </select>
-            </label>
-          </div>
-          <p className="privacy-status"><strong>Private origin hidden</strong> Shared plans only show public Portland places.</p>
-          <details className="advanced-section progressive-options">
-            <summary>More meet-up and travel options</summary>
-            <div className="choice-grid" aria-label="Meet-up style">
-              {(Object.keys(meetupStyleLabels) as MeetupStyle[]).map((style) => (
-                <button
-                  type="button"
-                  key={style}
-                  className={intake.meetupStyle === style ? 'choice-card selected' : 'choice-card'}
-                  aria-pressed={intake.meetupStyle === style}
-                  onClick={() => onMeetupStyle(style)}
-                >
-                  <strong>{meetupStyleLabels[style]}</strong>
-                  {style === 'neutral_public' && <em className="recommended-badge">Recommended for first dates</em>}
-                  <span>{meetupHelperText[style]}</span>
-                </button>
-              ))}
-            </div>
-            <div className="form-grid single-control-grid">
+        {step === 0 && (
+          <div className="wizard-step">
+            <div className="form-grid">
               <label>
-                Transportation
-                <select value={intake.transportMode} onChange={(event) => onChange('transportMode', event.target.value)}>
-                  <option value="driving">Driving</option>
-                  <option value="rideshare">Rideshare</option>
-                  <option value="transit">Transit</option>
-                  <option value="walking">Walking</option>
-                  <option value="biking">Biking</option>
+                Starting area
+                <input
+                  value={intake.startLocation}
+                  aria-describedby="starting-area-help starting-area-notice"
+                  onChange={(event) => {
+                    setLocationNotice('')
+                    onChange('startLocation', event.target.value)
+                  }}
+                  placeholder="City or neighborhood"
+                  autoComplete="off"
+                />
+                <small id="starting-area-help">City or neighborhood only, never a street address.</small>
+                {locationNotice && (
+                  <span id="starting-area-notice" className="privacy-correction" role="alert">
+                    {locationNotice}
+                  </span>
+                )}
+              </label>
+              <label>
+                Planning area
+                <select value={intake.dateArea} onChange={(event) => onChange('dateArea', event.target.value)}>
+                  {portlandAreaOptions.map((area) => <option key={area} value={area}>{area}</option>)}
                 </select>
               </label>
             </div>
-          </details>
-        </div>
-      )}
-
-      {step === 0 && (
-        <div className="wizard-step">
-          <div className="step-section-heading">
-            <span className="eyebrow">When</span>
-            <h3>Set a rough time and duration.</h3>
-          </div>
-          <div className="segmented three-up" role="group" aria-label="Date presets">
-            {datePresetOptions.map(([label, offset]) => (
-              <button
-                type="button"
-                key={label}
-                className={selectedDatePreset === label ? 'active' : ''}
-                aria-pressed={selectedDatePreset === label}
-                onClick={() => applyDatePreset(offset)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="segmented five-up" role="radiogroup" aria-label="Date stage">
-            {(Object.keys(dateStageLabels) as DateStage[]).map((stage) => (
-              <button
-                type="button"
-                role="radio"
-                key={stage}
-                className={intake.dateStage === stage ? 'active' : ''}
-                aria-checked={intake.dateStage === stage}
-                onClick={() => onChange('dateStage', stage)}
-              >
-                {dateStageLabels[stage]}
-              </button>
-            ))}
-          </div>
-          <label className="duration-control">
-            <span className="duration-heading">
-              <strong>Duration</strong>
-              <output>{durationOptions[durationIndex].label}</output>
-            </span>
-            <input
-              type="range"
-              min="0"
-              max="2"
-              step="1"
-              value={durationIndex}
-              aria-label="Date duration"
-              aria-valuetext={durationOptions[durationIndex].label}
-              onChange={(event) => {
-                const setting = durationSettingFor(Number(event.target.value))
-                applyDuration(setting.mode, setting.minutes)
-              }}
-            />
-            <span className="duration-scale" aria-hidden="true">
-              {durationOptions.map((option, index) => (
-                <span className={durationIndex === index ? 'active' : ''} key={option.label}>{option.label}</span>
-              ))}
-            </span>
-          </label>
-          <button type="button" className="ghost wide" onClick={() => setCustomDateTime((current) => !current)}>
-            {customDateTime ? 'Hide exact date/time' : 'Pick exact date/time'}
-          </button>
-          {customDateTime && (
-            <div className="form-grid">
-              <label>
-                Start time
-                <input type="datetime-local" value={intake.dateStart} onChange={(event) => {
-                  setSelectedDatePreset(null)
-                  onChange('dateStart', event.target.value)
-                }} />
-              </label>
-              {intake.endMode !== 'open_ended' ? (
-                <label>
-                  End time
-                  <input type="datetime-local" value={intake.dateEnd} onChange={(event) => onChange('dateEnd', event.target.value)} />
-                </label>
-              ) : (
-                <p className="privacy-note">Open-ended means LumaDate will keep low-pressure extensions and safe exits ready.</p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {step === 1 && (
-        <div className="wizard-step">
-          <div className="step-section-heading">
-            <span className="eyebrow">Vibe</span>
-            <h3>What should the date feel like?</h3>
-          </div>
-          <div className="chip-cloud" aria-label="Mood">
-            {moodOptions.map((option) => (
-              <button
-                type="button"
-                key={option}
-                className={intake.moodTypes.includes(option) ? 'chip selected' : 'chip'}
-                aria-pressed={intake.moodTypes.includes(option)}
-                onClick={() => onToggleMood(option)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-          <details className="advanced-section progressive-options">
-            <summary>More vibe and weather options</summary>
-          <div className="segmented" role="radiogroup" aria-label="Indoor or outdoor">
-            {(Object.keys(indoorOutdoorLabels) as Intake['indoorOutdoor'][]).map((preference) => (
-              <button
-                type="button"
-                role="radio"
-                key={preference}
-                className={intake.indoorOutdoor === preference ? 'active' : ''}
-                aria-checked={intake.indoorOutdoor === preference}
-                onClick={() => onChange('indoorOutdoor', preference)}
-              >
-                {indoorOutdoorLabels[preference]}
-              </button>
-            ))}
-          </div>
-          <div className="form-grid">
-            <label>
-              Crowd: {intake.crowdComfort}/5
-              <input
-                type="range"
-                min="1"
-                max="5"
-                value={intake.crowdComfort}
-                onChange={(event) => onChange('crowdComfort', Number(event.target.value))}
-              />
-              <span className="range-labels"><span>Quiet</span><span>Lively</span></span>
-            </label>
-            <label>
-              Energy level: {intake.energyLevel}/5
-              <input
-                type="range"
-                min="1"
-                max="5"
-                value={intake.energyLevel}
-                onChange={(event) => onChange('energyLevel', Number(event.target.value))}
-              />
-              <span className="range-labels"><span>Chill</span><span>Active</span></span>
-            </label>
-            <label>
-              Date tone: {intake.romanceLevel}/5
-              <input
-                type="range"
-                min="1"
-                max="5"
-                value={intake.romanceLevel}
-                onChange={(event) => onChange('romanceLevel', Number(event.target.value))}
-              />
-              <span className="range-labels"><span>Casual</span><span>Intentional</span></span>
-            </label>
-          </div>
-          </details>
-        </div>
-      )}
-
-      {step === 1 && (
-        <div className="wizard-step">
-          <div className="step-section-heading">
-            <span className="eyebrow">Budget</span>
-            <h3>Set the total-date comfort range.</h3>
-          </div>
-          <div className="segmented three-up" role="radiogroup" aria-label="Food wanted">
-            {(['yes', 'maybe', 'no'] as Intake['foodWanted'][]).map((value) => (
-              <button
-                type="button"
-                role="radio"
-                key={value}
-                className={intake.foodWanted === value ? 'active' : ''}
-                aria-checked={intake.foodWanted === value}
-                onClick={() => onChange('foodWanted', value)}
-              >
-                {foodWantedLabels[value]}
-              </button>
-            ))}
-          </div>
-          <div className="budget-guide">
-            <div className="inline-heading">
-              <span className="eyebrow">Budget guide</span>
-              <p>LumaDate uses this as a private planning guide. It is not shown to your date.</p>
-            </div>
-            <div className="budget-card-grid" aria-label="Budget guide">
-              {budgetOptions.map((option) => (
-                <button
-                  type="button"
-                  key={option.label}
-                  className={!customBudget && intake.budgetMax === option.value ? 'budget-card selected' : 'budget-card'}
-                  aria-pressed={!customBudget && intake.budgetMax === option.value}
-                  onClick={() => {
-                    setCustomBudget(false)
-                    onChange('budgetMax', option.value)
-                  }}
-                >
-                  <strong>{option.label}</strong>
-                  <span>{option.range}</span>
-                  <small>{option.description}</small>
-                </button>
-              ))}
-              <button
-                type="button"
-                className={customBudget ? 'budget-card selected' : 'budget-card'}
-                aria-pressed={customBudget}
-                onClick={() => setCustomBudget(true)}
-              >
-                <strong>Custom max</strong>
-                <span>Set my own limit</span>
-                <small>Use exact control when the presets do not fit.</small>
-              </button>
-            </div>
-            {customBudget && (
-              <label className="custom-budget-control">
-                Plan around: up to {formatMoney(intake.budgetMax)} total for the date
-                <input
-                  type="range"
-                  min="20"
-                  max="250"
-                  step="5"
-                  value={intake.budgetMax}
-                  onChange={(event) => onChange('budgetMax', Number(event.target.value))}
-                />
-              </label>
-            )}
-          </div>
-          <button type="button" className="ghost wide" onClick={() => setShowFoodLimits((current) => !current)}>
-            {showFoodLimits ? 'Hide dietary and avoid limits' : 'Add dietary/alcohol/avoid limits'}
-          </button>
-          {showFoodLimits && (
-            <div className="advanced-section">
-              <div className="form-grid">
-                <label>
-                  Cuisine likes
-                  <input value={intake.cuisineLikes} onChange={(event) => onChange('cuisineLikes', event.target.value)} />
-                </label>
-                <label>
-                  Dietary limits
-                  <input value={intake.dietaryLimits} onChange={(event) => onChange('dietaryLimits', event.target.value)} />
-                </label>
-                <label>
-                  Alcohol preference
-                  <select
-                    value={intake.alcoholPreference}
-                    onChange={(event) => onChange('alcoholPreference', event.target.value as Intake['alcoholPreference'])}
-                  >
-                    <option value="alcohol_ok">Alcohol okay</option>
-                    <option value="no_alcohol">No alcohol</option>
-                    <option value="mocktail_friendly">Mocktail-friendly</option>
-                    <option value="avoid_bars">Avoid bars</option>
-                  </select>
-                </label>
-              </div>
-              <div className="chip-cloud" aria-label="Must avoid quick picks">
-                {avoidOptions.map((option) => (
+            <details className="advanced-section progressive-options">
+              <summary>More meet-up and travel options</summary>
+              <div className="choice-grid" aria-label="Meet-up style">
+                {(Object.keys(meetupStyleLabels) as MeetupStyle[]).map((style) => (
                   <button
                     type="button"
-                    key={option}
-                    className={selectedAvoids.includes(option) ? 'chip selected' : 'chip'}
-                    aria-pressed={selectedAvoids.includes(option)}
-                    onClick={() => onToggleAvoid(option)}
+                    key={style}
+                    className={intake.meetupStyle === style ? 'choice-card selected' : 'choice-card'}
+                    aria-pressed={intake.meetupStyle === style}
+                    onClick={() => onMeetupStyle(style)}
                   >
-                    {option}
+                    <strong>{meetupStyleLabels[style]}</strong>
+                    {style === 'neutral_public' && <em className="recommended-badge">Recommended for first dates</em>}
+                    <span>{meetupHelperText[style]}</span>
                   </button>
                 ))}
               </div>
-              <label>
-                Anything else to avoid?
-                <input value={intake.mustAvoid} onChange={(event) => onChange('mustAvoid', event.target.value)} />
-              </label>
+              <div className="form-grid single-control-grid">
+                <label>
+                  Transportation
+                  <select value={intake.transportMode} onChange={(event) => onChange('transportMode', event.target.value)}>
+                    <option value="driving">Driving</option>
+                    <option value="rideshare">Rideshare</option>
+                    <option value="transit">Transit</option>
+                    <option value="walking">Walking</option>
+                    <option value="biking">Biking</option>
+                  </select>
+                </label>
+              </div>
+            </details>
+          </div>
+        )}
+
+        {step === 0 && (
+          <div className="wizard-step">
+            <h3 className="field-title">When are you meeting?</h3>
+            <div className="segmented three-up" role="group" aria-label="Date presets">
+              {datePresetOptions.map(([label, offset]) => (
+                <button
+                  type="button"
+                  key={label}
+                  className={selectedDatePreset === label ? 'active' : ''}
+                  aria-pressed={selectedDatePreset === label}
+                  onClick={() => applyDatePreset(offset)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-          )}
-        </div>
-      )}
-
-      {step === 2 && (
-        <div className="wizard-step likes-step">
-          <div className="selected-summary">
-            <strong>Selected</strong>
-            <span>
-              {[...intake.activityTypes, ...intake.moodTypes].slice(0, 8).map(cleanLabel).join(', ') || 'Use the Portland defaults or add a few clues.'}
-            </span>
+            <label className="duration-control">
+              <span className="duration-heading">
+                <strong>Duration</strong>
+                <output>{durationOptions[durationIndex].label}</output>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="2"
+                step="1"
+                value={durationIndex}
+                aria-label="Date duration"
+                aria-valuetext={durationOptions[durationIndex].label}
+                onChange={(event) => {
+                  const setting = durationSettingFor(Number(event.target.value))
+                  applyDuration(setting.mode, setting.minutes)
+                }}
+              />
+              <span className="duration-scale" aria-hidden="true">
+                {durationOptions.map((option, index) => (
+                  <span className={durationIndex === index ? 'active' : ''} key={option.label}>{option.label}</span>
+                ))}
+              </span>
+            </label>
+            <button type="button" className="ghost disclosure" aria-expanded={customDateTime} onClick={() => setCustomDateTime((current) => !current)}>
+              {customDateTime ? 'Hide exact date/time' : 'Pick exact date/time'}
+            </button>
+            {customDateTime && (
+              <div className="form-grid">
+                <label>
+                  Start time
+                  <input type="datetime-local" value={intake.dateStart} onChange={(event) => {
+                    setSelectedDatePreset(null)
+                    onChange('dateStart', event.target.value)
+                  }} />
+                </label>
+                {intake.endMode !== 'open_ended' ? (
+                  <label>
+                    End time
+                    <input type="datetime-local" value={intake.dateEnd} onChange={(event) => onChange('dateEnd', event.target.value)} />
+                  </label>
+                ) : (
+                  <p className="privacy-note">Open-ended means LumaDate will keep low-pressure extensions and safe exits ready.</p>
+                )}
+              </div>
+            )}
+            <h3 className="field-title">Date stage</h3>
+            <div className="segmented five-up" role="radiogroup" aria-label="Date stage">
+              {(Object.keys(dateStageLabels) as DateStage[]).map((stage) => (
+                <button
+                  type="button"
+                  role="radio"
+                  key={stage}
+                  className={intake.dateStage === stage ? 'active' : ''}
+                  aria-checked={intake.dateStage === stage}
+                  onClick={() => onChange('dateStage', stage)}
+                >
+                  {dateStageLabels[stage]}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="preference-accordion" aria-label="Preference categories">
-            {preferenceGroups.map((group) => (
-              <details key={group.title}>
-                <summary>{group.title}</summary>
-                <div className="chip-cloud compact-chip-cloud">
-                  {group.items.map((option) => {
-                    const isMood = group.title === 'Date mood'
-                    const selected = isMood ? intake.moodTypes.includes(option) : intake.activityTypes.includes(option)
-                    return (
-                      <button
-                        type="button"
-                        key={option}
-                        className={selected ? 'chip selected' : 'chip'}
-                        aria-pressed={selected}
-                        onClick={() => (isMood ? onToggleMood(option) : onToggleActivity(option))}
-                      >
-                        {cleanLabel(option)}
-                      </button>
-                    )
-                  })}
+        )}
+
+        {step === 1 && (
+          <div className="wizard-step">
+            <h3 className="field-title">What should the date feel like?</h3>
+            <div className="chip-cloud" aria-label="Mood">
+              {moodOptions.map((option) => (
+                <button
+                  type="button"
+                  key={option}
+                  className={intake.moodTypes.includes(option) ? 'chip selected' : 'chip'}
+                  aria-pressed={intake.moodTypes.includes(option)}
+                  onClick={() => onToggleMood(option)}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+            <details className="advanced-section progressive-options">
+              <summary>More vibe and weather options</summary>
+              <div className="segmented" role="radiogroup" aria-label="Indoor or outdoor">
+                {(Object.keys(indoorOutdoorLabels) as Intake['indoorOutdoor'][]).map((preference) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    key={preference}
+                    className={intake.indoorOutdoor === preference ? 'active' : ''}
+                    aria-checked={intake.indoorOutdoor === preference}
+                    onClick={() => onChange('indoorOutdoor', preference)}
+                  >
+                    {indoorOutdoorLabels[preference]}
+                  </button>
+                ))}
+              </div>
+              <div className="form-grid">
+                <label>
+                  Crowd: {intake.crowdComfort}/5
+                  <input
+                    type="range"
+                    min="1"
+                    max="5"
+                    value={intake.crowdComfort}
+                    onChange={(event) => onChange('crowdComfort', Number(event.target.value))}
+                  />
+                  <span className="range-labels"><span>Quiet</span><span>Lively</span></span>
+                </label>
+                <label>
+                  Energy level: {intake.energyLevel}/5
+                  <input
+                    type="range"
+                    min="1"
+                    max="5"
+                    value={intake.energyLevel}
+                    onChange={(event) => onChange('energyLevel', Number(event.target.value))}
+                  />
+                  <span className="range-labels"><span>Chill</span><span>Active</span></span>
+                </label>
+                <label>
+                  Date tone: {intake.romanceLevel}/5
+                  <input
+                    type="range"
+                    min="1"
+                    max="5"
+                    value={intake.romanceLevel}
+                    onChange={(event) => onChange('romanceLevel', Number(event.target.value))}
+                  />
+                  <span className="range-labels"><span>Casual</span><span>Intentional</span></span>
+                </label>
+              </div>
+            </details>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="wizard-step">
+            <h3 className="field-title">Food &amp; drink plans</h3>
+            <div className="segmented three-up" role="radiogroup" aria-label="Food wanted">
+              {(['yes', 'maybe', 'no'] as Intake['foodWanted'][]).map((value) => (
+                <button
+                  type="button"
+                  role="radio"
+                  key={value}
+                  className={intake.foodWanted === value ? 'active' : ''}
+                  aria-checked={intake.foodWanted === value}
+                  onClick={() => onChange('foodWanted', value)}
+                >
+                  {foodWantedLabels[value]}
+                </button>
+              ))}
+            </div>
+            <div className="budget-guide">
+              <h3 className="field-title">Budget for the whole date</h3>
+              <p>This stays private. It won’t appear in your invite.</p>
+              <div className="budget-card-grid" aria-label="Budget guide">
+                {budgetOptions.map((option) => (
+                  <button
+                    type="button"
+                    key={option.label}
+                    className={!customBudget && intake.budgetMax === option.value ? 'budget-card selected' : 'budget-card'}
+                    aria-pressed={!customBudget && intake.budgetMax === option.value}
+                    onClick={() => {
+                      setCustomBudget(false)
+                      onChange('budgetMax', option.value)
+                    }}
+                  >
+                    <strong>{option.label}</strong>
+                    <span>{option.range}</span>
+                    <small>{option.description}</small>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={customBudget ? 'budget-card selected' : 'budget-card'}
+                  aria-pressed={customBudget}
+                  onClick={() => setCustomBudget(true)}
+                >
+                  <strong>Custom max</strong>
+                  <span>Set my own limit</span>
+                  <small>Pick a total with the slider.</small>
+                </button>
+              </div>
+              {customBudget && (
+                <label className="custom-budget-control">
+                  Plan around: up to {formatMoney(intake.budgetMax)} total for the date
+                  <input
+                    type="range"
+                    min="20"
+                    max="250"
+                    step="5"
+                    value={intake.budgetMax}
+                    onChange={(event) => onChange('budgetMax', Number(event.target.value))}
+                  />
+                </label>
+              )}
+            </div>
+            <button type="button" className="ghost disclosure" aria-expanded={showFoodLimits} onClick={() => setShowFoodLimits((current) => !current)}>
+              {showFoodLimits ? 'Hide dietary and avoid limits' : 'Add dietary/alcohol/avoid limits'}
+            </button>
+            {showFoodLimits && (
+              <div className="advanced-section">
+                <div className="form-grid">
+                  <label>
+                    Cuisine likes
+                    <input value={intake.cuisineLikes} onChange={(event) => onChange('cuisineLikes', event.target.value)} />
+                  </label>
+                  <label>
+                    Dietary limits
+                    <input value={intake.dietaryLimits} onChange={(event) => onChange('dietaryLimits', event.target.value)} />
+                  </label>
+                  <label>
+                    Alcohol preference
+                    <select
+                      value={intake.alcoholPreference}
+                      onChange={(event) => onChange('alcoholPreference', event.target.value as Intake['alcoholPreference'])}
+                    >
+                      <option value="alcohol_ok">Alcohol okay</option>
+                      <option value="no_alcohol">No alcohol</option>
+                      <option value="mocktail_friendly">Mocktail-friendly</option>
+                      <option value="avoid_bars">Avoid bars</option>
+                    </select>
+                  </label>
                 </div>
-              </details>
-            ))}
+                <div className="chip-cloud" aria-label="Must avoid quick picks">
+                  {avoidOptions.map((option) => (
+                    <button
+                      type="button"
+                      key={option}
+                      className={selectedAvoids.includes(option) ? 'chip selected' : 'chip'}
+                      aria-pressed={selectedAvoids.includes(option)}
+                      onClick={() => onToggleAvoid(option)}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+                <label>
+                  Anything else to avoid?
+                  <input value={intake.mustAvoid} onChange={(event) => onChange('mustAvoid', event.target.value)} />
+                </label>
+              </div>
+            )}
           </div>
-          <label>
-            What have they told you they enjoy?
-            <textarea
-              value={intake.dateEnjoysText}
-              onChange={(event) => onChange('dateEnjoysText', event.target.value)}
-              placeholder="They said they like jazz, sushi, bookstores, quiet places."
-            />
-          </label>
-          <div className="chip-cloud" aria-label="Quick-add clues">
-            {clueOptions.slice(0, 6).map((option) => (
-              <button type="button" key={option} className="chip quick-chip" onClick={() => addClue(option)}>
-                + {option}
-              </button>
-            ))}
+        )}
+
+        {step === 2 && (
+          <div className="wizard-step likes-step">
+            <div className="selected-summary">
+              <strong>Selected</strong>
+              <span>
+                {[...intake.activityTypes, ...intake.moodTypes].slice(0, 8).map(cleanLabel).join(', ') || 'Use the Portland defaults or add a few clues.'}
+              </span>
+            </div>
+            <div className="preference-accordion" aria-label="Preference categories">
+              {preferenceGroups.map((group) => (
+                <details key={group.title}>
+                  <summary>{group.title}</summary>
+                  <div className="chip-cloud compact-chip-cloud">
+                    {group.items.map((option) => {
+                      const isMood = group.title === 'Date mood'
+                      const selected = isMood ? intake.moodTypes.includes(option) : intake.activityTypes.includes(option)
+                      return (
+                        <button
+                          type="button"
+                          key={option}
+                          className={selected ? 'chip selected' : 'chip'}
+                          aria-pressed={selected}
+                          onClick={() => (isMood ? onToggleMood(option) : onToggleActivity(option))}
+                        >
+                          {cleanLabel(option)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </details>
+              ))}
+            </div>
+            <label>
+              What have they told you they enjoy?
+              <textarea
+                value={intake.dateEnjoysText}
+                onChange={(event) => onChange('dateEnjoysText', event.target.value)}
+                placeholder="They said they like jazz, sushi, bookstores, quiet places."
+              />
+            </label>
+            <div className="chip-cloud" aria-label="Quick-add clues">
+              {clueOptions.slice(0, 6).map((option) => (
+                <button type="button" key={option} className="chip quick-chip" onClick={() => addClue(option)}>
+                  + {option}
+                </button>
+              ))}
+            </div>
+            <label>
+              What do you enjoy?
+              <textarea
+                value={intake.userEnjoysText}
+                onChange={(event) => onChange('userEnjoysText', event.target.value)}
+                placeholder="I like good food, music, and dates that can extend naturally."
+              />
+            </label>
+            <label>
+              Must avoid
+              <input value={intake.mustAvoid} onChange={(event) => onChange('mustAvoid', event.target.value)} />
+            </label>
+            <p className="privacy-note">If you only know one thing, type it. LumaDate can work with clues.</p>
           </div>
-          <label>
-            What do you enjoy?
-            <textarea
-              value={intake.userEnjoysText}
-              onChange={(event) => onChange('userEnjoysText', event.target.value)}
-              placeholder="I like good food, music, and dates that can extend naturally."
-            />
-          </label>
-          <label>
-            Must avoid
-            <input value={intake.mustAvoid} onChange={(event) => onChange('mustAvoid', event.target.value)} />
-          </label>
-          <p className="privacy-note">If you only know one thing, type it. LumaDate can work with clues.</p>
+        )}
+
+        {step === 3 && (
+          <ReviewGenerateStep intake={intake} onEdit={setStep} onChange={onChange} />
+        )}
+
+        <div className="wizard-actions">
+          <button type="button" className="ghost" onClick={previousStep} disabled={step === 0}>
+            Back
+          </button>
+          <button type="button" className="primary" onClick={isLastStep ? buildPlan : nextStep}>
+            {isLastStep ? 'Generate options' : 'Next'} <PlanIcon name="arrow" />
+          </button>
         </div>
-      )}
-
-      {step === 3 && (
-        <ReviewGenerateStep intake={intake} onEdit={setStep} onChange={onChange} />
-      )}
-
-      <div className="wizard-actions">
-        <button type="button" className="ghost" onClick={previousStep} disabled={step === 0}>
-          Back
-        </button>
-        <button type="button" className="primary" onClick={isLastStep ? buildPlan : nextStep}>
-          {isLastStep ? 'Generate options' : 'Next'}
-        </button>
-      </div>
-    </section>
+      </section>
+    </div>
   )
 }
 
@@ -2579,46 +2510,55 @@ const meetupHelperText: Record<MeetupStyle, string> = {
   fair_midpoint: 'Balance travel between both general areas.',
   neutral_public: 'Good default for first-date safety.',
 }
-
+function LiveBrief({ intake }: { intake: Intake }) {
+  const date = intake.dateStart && `${formatPlanDate(intake.dateStart)} · ${offsetTime(intake.dateStart, 0)}`
+  return (
+    <section className="live-brief" aria-label="Your brief">
+      <img src={import.meta.env.BASE_URL + 'prints/grove.webp'} alt="" />
+      <div>
+        <span className="eyebrow">Your brief</span>
+        <h2>{intake.dateArea}</h2>
+        <p>{date || 'Choose a start time'}</p>
+        <dl>
+          <div><dt>Occasion</dt><dd>{dateStageLabels[intake.dateStage]}</dd></div>
+          <div><dt>Duration</dt><dd>{durationSummary(intake)}</dd></div>
+          <div><dt>Budget</dt><dd>Up to {formatMoney(intake.budgetMax)} total</dd></div>
+          <div><dt>Mood</dt><dd>{intake.moodTypes.map(cleanLabel).join(', ') || 'Flexible'}</dd></div>
+        </dl>
+        <small><strong>Private origin hidden.</strong> Shared plans only show public Portland places.</small>
+      </div>
+    </section>
+  )
+}
 function WizardProgress({
   labels,
   activeStep,
   onEdit,
-  nextTitle,
 }: {
   labels: string[]
   activeStep: number
   onEdit: (step: number) => void
-  nextTitle?: string
 }) {
-  const progress = labels.length > 1 ? `${(activeStep / (labels.length - 1)) * 100}%` : '0%'
-
   return (
-    <div className="wizard-progress-wrap">
-      <div className="wizard-progress-meta">
-        <span>Step {activeStep + 1} of {labels.length}</span>
-        <strong>{nextTitle ? `Next: ${nextTitle}` : 'Ready to build your plan.'}</strong>
-      </div>
-      <div className="wizard-progress" aria-label="Planning progress" style={{ '--progress': progress, '--step-count': labels.length } as React.CSSProperties}>
-        {labels.map((label, index) => {
-          const state = index < activeStep ? 'done' : index === activeStep ? 'active' : 'future'
-          return (
-            <button
-              type="button"
-              key={label}
-              className={state}
-              aria-current={state === 'active' ? 'step' : undefined}
-              aria-label={`${label}, ${state === 'done' ? 'completed' : state === 'active' ? 'current step' : 'upcoming step'}`}
-              disabled={state === 'future'}
-              onClick={() => state !== 'future' && onEdit(index)}
-            >
-              <span aria-hidden="true">{state === 'done' ? '✓' : index + 1}</span>
-              <strong>{label}</strong>
-            </button>
-          )
-        })}
-      </div>
-    </div>
+    <nav className="wizard-progress" aria-label="Planning progress" style={{ '--step-count': labels.length } as React.CSSProperties}>
+      {labels.map((label, index) => {
+        const state = index < activeStep ? 'done' : index === activeStep ? 'active' : 'future'
+        return (
+          <button
+            type="button"
+            key={label}
+            className={state}
+            aria-current={state === 'active' ? 'step' : undefined}
+            aria-label={`${label}, ${state === 'done' ? 'completed' : state === 'active' ? 'current step' : 'upcoming step'}`}
+            disabled={state === 'future'}
+            onClick={() => state !== 'future' && onEdit(index)}
+          >
+            <span aria-hidden="true">{state === 'done' ? '✓' : index + 1}</span>
+            <strong>{label}</strong>
+          </button>
+        )
+      })}
+    </nav>
   )
 }
 
@@ -2645,10 +2585,8 @@ function ReviewGenerateStep({
   return (
     <div className="wizard-step review-step">
       <div className="review-summary">
-        <span className="eyebrow">Plan brief</span>
         <h3>{summarizeDatePlan(intake)}</h3>
         <p className="review-interests"><strong>Interests:</strong> {summarizeInterests(intake)}</p>
-        <p>LumaDate will weigh the brief, public places, and easy backups before ranking plans.</p>
       </div>
       <div className="review-grid">
         {reviewRows.map(([title, editStep, value]) => (
@@ -2698,6 +2636,7 @@ function ResultsPanel({
   chosenPlanId,
   venuesByPlan,
   selectedVenueByPlan,
+  onEdit,
   saved,
   onChoose,
   onSave,
@@ -2708,6 +2647,7 @@ function ResultsPanel({
   chosenPlanId: string | null
   venuesByPlan: Record<string, CuratedVenueMatch[]>
   selectedVenueByPlan: Record<string, string>
+  onEdit: () => void
   saved: SavedItinerary[]
   onChoose: (ranked: RankedPlan, trigger: HTMLButtonElement) => void
   onSave: (ranked: RankedPlan, trigger: HTMLButtonElement) => void
@@ -2739,52 +2679,64 @@ function ResultsPanel({
         data-venue-id={venue?.venue.id ?? ''}
         data-ai-venue-id={composedPlan?.venueId ?? ''}
       >
-        <div className="result-card-heading">
-          <span className="score">{alternative ? 'Nearby alternative' : `#${matchPosition} Best match`}</span>
-          {isChosen && <span className="selected-plan-note">Chosen plan</span>}
-          {isAiPreviewPick && <span className="selected-plan-note">AI preview pick</span>}
-        </div>
-        <h3>{ranked.plan.title}</h3>
-        <p>{ranked.plan.shortPitch}</p>
-        <dl className="result-meta">
-          <div><dt>Plan anchor</dt><dd>{canonical.anchorPlace?.name ?? primaryAnchor(ranked.plan, canonical.meetArea)}</dd></div>
-          <div><dt>Area</dt><dd>{canonical.meetArea}</dd></div>
-          <div><dt>Cost</dt><dd>{formatCostRange(ranked.plan.estimatedCostTotal)}</dd></div>
-          <div><dt>Duration</dt><dd>{formatDuration(ranked.plan.estimatedDurationMinutes)}</dd></div>
-        </dl>
-        {ranked.warnings.length > 0 && (
-          <div className="result-warnings" aria-label="Plan tradeoffs">
-            {ranked.warnings.map((warning) => <span key={warning}>{warning}</span>)}
+        <PlanPrint planId={ranked.plan.id} />
+        <div className="result-body">
+          <div className="result-card-heading">
+            <span className="score">{alternative ? 'Nearby alternative' : `#${matchPosition} Best match`}</span>
+            {isChosen && <span className="selected-plan-note">Chosen plan</span>}
+            {isAiPreviewPick && <span className="selected-plan-note">AI preview pick</span>}
           </div>
-        )}
-        <div className="result-card-actions">
-          <button type="button" className="primary" onClick={(event) => onChoose(ranked, event.currentTarget)}>
-            Choose this plan
-          </button>
-          <button type="button" className="secondary" disabled={isSaved} onClick={(event) => onSave(ranked, event.currentTarget)}>
-            {isSaved ? 'Saved' : 'Save'}
-          </button>
+          <h3>{ranked.plan.title}</h3>
+          <p>{ranked.plan.shortPitch}</p>
+          <dl className="result-meta">
+            <div><dt>Plan anchor</dt><dd>{canonical.anchorPlace?.name ?? primaryAnchor(ranked.plan, canonical.meetArea)}</dd></div>
+            <div><dt>Area</dt><dd>{canonical.meetArea}</dd></div>
+            <div><dt>Cost</dt><dd>{formatCostRange(ranked.plan.estimatedCostTotal)}</dd></div>
+            <div><dt>Duration</dt><dd>{formatDuration(ranked.plan.estimatedDurationMinutes)}</dd></div>
+          </dl>
+          {ranked.warnings.length > 0 && (
+            <div className="result-warnings" aria-label="Plan tradeoffs">
+              {ranked.warnings.map((warning) => <span key={warning}>{warning}</span>)}
+            </div>
+          )}
+          <div className="result-card-actions">
+            <button type="button" className="primary" onClick={(event) => onChoose(ranked, event.currentTarget)}>
+              Choose this plan
+            </button>
+            <button type="button" className="secondary" disabled={isSaved} onClick={(event) => onSave(ranked, event.currentTarget)}>
+              <PlanIcon name={isSaved ? 'ok' : 'save'} size={17} />
+              {isSaved ? 'Saved' : 'Save'}
+            </button>
+          </div>
+          <details className="result-details">
+            <summary>View details</summary>
+            <p className="result-reason">{composedPlan ? reasonCodesToCopy(composedPlan.reasonCodes) : ranked.reasons[0] ?? 'A practical Portland option for this brief.'}</p>
+            <ol className="result-stops">
+              {canonical.stops.map((stop) => (
+                <li key={stop.id}><time>{offsetTime(intake.dateStart, stop.timeOffsetMinutes)}</time> {stop.title}</li>
+              ))}
+            </ol>
+            <p>{ranked.crowdBackup}</p>
+            <small>Original ranking position: {originalIndex + 1} of {rankedPlans.length}.</small>
+          </details>
         </div>
-        <details className="result-details">
-          <summary>View details</summary>
-          <p className="result-reason">{composedPlan ? reasonCodesToCopy(composedPlan.reasonCodes) : ranked.reasons[0] ?? 'A practical Portland option for this brief.'}</p>
-          <p>{ranked.crowdBackup}</p>
-          <small>Original ranking position: {originalIndex + 1} of {rankedPlans.length}.</small>
-        </details>
       </article>
     )
   }
 
   return (
-    <section className="surface">
-      <div className="section-heading">
-        <span className="eyebrow">Portland plan options</span>
-        <h2>{matchingPlans.length === 1 ? "Here's the strongest match for your request." : `${matchingPlans.length} strong matches for your request.`}</h2>
-        <p>
-          {alternativePlans.length > 0
-            ? `We also found ${alternativePlans.length} nearby ${alternativePlans.length === 1 ? 'alternative' : 'alternatives'} if you are flexible.`
-            : 'Every option shown fits the selected area and budget.'}
-        </p>
+    <section className="results">
+      <div className="results-intro">
+        <div className="section-heading">
+          <h1 tabIndex={-1}>{matchingPlans.length === 1
+            ? "Here's the strongest match for your request."
+            : matchingPlans.length === 0
+              ? 'No exact match this time.'
+              : `${matchingPlans.length} strong matches for your request.`}
+          </h1>
+          <p>{summarizeDatePlan(intake)}</p>
+        </div>
+        <button type="button" className="secondary" onClick={onEdit}><PlanIcon name="edit" />Edit brief</button>
       </div>
       {aiComposition && disclosure && (
         <div
@@ -2798,12 +2750,11 @@ function ResultsPanel({
           <p>{disclosure.detail}</p>
         </div>
       )}
-      <div className="alpha-plan-ribbon">Curated Portland suggestions. Verify current hours, routes, prices, and availability.</div>
+      <p className="alpha-plan-ribbon">Check current hours, routes, prices and availability before you go.</p>
       {matchingPlans.length > 0 && (
         <section className="result-group" aria-labelledby="best-matches-heading">
           <div className="result-group-heading">
-            <span className="eyebrow">Fits area and budget</span>
-            <h3 id="best-matches-heading">Best matches for your request</h3>
+            <h2 id="best-matches-heading" className="eyebrow">Best matches for your request</h2>
           </div>
           <div className="result-list">
             {matchingPlans.map(({ ranked, index }) => renderPlanCard(ranked, index, false))}
@@ -2813,9 +2764,8 @@ function ResultsPanel({
       {alternativePlans.length > 0 && (
         <section className="result-group alternatives" aria-labelledby="nearby-alternatives-heading">
           <div className="result-group-heading">
-            <span className="eyebrow">Flexible options</span>
-            <h3 id="nearby-alternatives-heading">Explore nearby alternatives</h3>
-            <p>These options break at least one area or budget preference. The tradeoff stays visible.</p>
+            <h2 id="nearby-alternatives-heading">Explore nearby alternatives</h2>
+            <p>Outside your area or budget. Check each plan for tradeoffs.</p>
           </div>
           <div className="result-list">
             {alternativePlans.map(({ ranked, index }) => renderPlanCard(ranked, index, true))}
@@ -2853,14 +2803,14 @@ function VenueReviewPanel({
       <button type="button" className="ghost venue-back" onClick={onBack}>Back to adjustments</button>
       <div className="section-heading">
         <span className="eyebrow">Review or change venue</span>
-        <h2 id="curated-venue-title">Keep the recommended place or choose a nearby fit.</h2>
+        <h1 tabIndex={-1} id="curated-venue-title">Keep the recommended place or choose a nearby fit.</h1>
         <p className="curation-disclaimer">
           <strong>Static curation.</strong> Ranked from {recommendablePortlandVenues.length} researched Portland venues.
           Verify current hours, menus, prices, reviews, routes, and availability.
         </p>
         {!hasSameAreaMatch && (
           <p className="venue-coverage-note">
-            No same-area seed is available for {planningArea} yet. Showing broader Portland matches.
+            No exact fit in {planningArea}. Here are other options in Portland.
           </p>
         )}
       </div>
@@ -3000,13 +2950,33 @@ function ItineraryPanel({
       />
 
       {adjustmentMessage && <p className="adjustment-banner">{adjustmentMessage}</p>}
-      <div className="itinerary-verification-note">
-        Curated venue and timing estimates are not live. Verify the place, route, hours, and availability before leaving.
+      <div className="itinerary-primary-actions">
+        <button type="button" className="primary" onClick={() => onCopy('Invite copied', inviteText)}>
+          <PlanIcon name="copy" size={17} />{copied === 'Invite copied' ? 'Copied' : 'Copy invite'}
+        </button>
+        {canonical.anchorPlace?.mapsLink ? (
+          <a className="secondary link-button" href={canonical.anchorPlace.mapsLink} target="_blank" rel="noreferrer">
+            <PlanIcon name="pin" size={17} />Open anchor in Maps
+          </a>
+        ) : (
+          <button type="button" className="secondary" onClick={() => onOpenSheet('booking')}>
+            Open map / verify place
+          </button>
+        )}
+        {intake.safetyShareEnabled && (
+          <button type="button" className="secondary" onClick={() => onOpenSheet('safety')}>
+            <PlanIcon name="share" size={17} />Safety share
+          </button>
+        )}
       </div>
-
-      <div className="timeline">
+      <p className="itinerary-verification-note">Times and venue details aren’t live. Verify the route, hours and availability before leaving.</p>
+      <div className="timeline-header">
+        <h2>Your itinerary</h2>
+        <button type="button" className="ghost" onClick={onGoAdjust}><PlanIcon name="edit" size={17} />Adjust plan</button>
+      </div>
+      <ol className="timeline" aria-label="Itinerary stops">
         {canonical.stops.map((step) => (
-          <div className="timeline-row" key={step.id}>
+          <li className="timeline-row" key={step.id}>
             <time>{offsetTime(intake.dateStart, step.timeOffsetMinutes)}</time>
             <div>
               <strong>{step.title}</strong>
@@ -3018,39 +2988,17 @@ function ItineraryPanel({
               <p>{step.description}</p>
               {step.place?.mapsLink && (
                 <a className="inline-link" href={step.place.mapsLink} target="_blank" rel="noreferrer">
-                  Verify this stop in Maps
+                  Verify this stop in Maps <PlanIcon name="ext" size={16} />
                 </a>
               )}
             </div>
-          </div>
+          </li>
         ))}
+      </ol>
+      <div className="itinerary-end">
+        <p><strong>Backup</strong> {ranked.crowdBackup}</p>
+        <button type="button" className="secondary" onClick={onCompare}>Compare plans</button>
       </div>
-
-      <div className="itinerary-primary-actions">
-        <button type="button" className="primary" onClick={() => onCopy('Invite copied', inviteText)}>
-          {copied === 'Invite copied' ? 'Copied' : 'Copy invite'}
-        </button>
-        {canonical.anchorPlace?.mapsLink ? (
-          <a className="secondary link-button" href={canonical.anchorPlace.mapsLink} target="_blank" rel="noreferrer">
-            Open anchor in Maps
-          </a>
-        ) : (
-          <button type="button" className="secondary" onClick={() => onOpenSheet('booking')}>
-            Open map / verify place
-          </button>
-        )}
-        {intake.safetyShareEnabled && (
-          <button type="button" className="secondary" onClick={() => onOpenSheet('safety')}>
-            Safety share
-          </button>
-        )}
-      </div>
-
-      <div className="itinerary-secondary-actions">
-        <button type="button" className="secondary" onClick={onGoAdjust}>Adjust plan</button>
-        <button type="button" className="ghost" onClick={onCompare}>Compare plans</button>
-      </div>
-
       <details className="itinerary-secondary compact-tools">
         <summary>More tools</summary>
         <div className="secondary-tool-grid">
@@ -3076,13 +3024,12 @@ function PlanSummaryCard({
   return (
     <section className="plan-summary" aria-label="Plan summary">
       <div className="summary-topline">
-        <span>Selected plan</span>
+        <span className="eyebrow">Selected plan</span>
         <span>{bookingLabels[ranked.plan.bookingType]}</span>
       </div>
-      <h2>{ranked.plan.title}</h2>
-      <p>{ranked.plan.shortPitch}</p>
+      <h1 tabIndex={-1}>{ranked.plan.title}</h1>
+      <p className="itinerary-date"><PlanIcon name="cal" size={18} />{formatPlanDate(intake.dateStart)} · {offsetTime(intake.dateStart, 0)}</p>
       <div className="summary-grid">
-        <span><strong>Date</strong>{formatPlanDate(intake.dateStart)} · {offsetTime(intake.dateStart, 0)}</span>
         <span><strong>Anchor</strong>{canonical.anchorPlace?.name ?? primaryAnchor(ranked.plan, canonical.meetArea)}</span>
         {selectedVenue && canonical.anchorPlace?.id !== selectedVenue.venue.id && (
           <span><strong>Selected venue</strong>{selectedVenue.venue.name}</span>
@@ -3090,10 +3037,6 @@ function PlanSummaryCard({
         <span><strong>Area</strong>{canonical.meetArea}</span>
         <span><strong>Duration</strong>{formatDuration(ranked.plan.estimatedDurationMinutes)}</span>
         <span><strong>Cost</strong>{formatCostRange(ranked.plan.estimatedCostTotal)}</span>
-      </div>
-      <div className="summary-note">
-        <strong>Verify before relying on this plan</strong>
-        <span>Check current venue details, route, and availability using the external links.</span>
       </div>
     </section>
   )
@@ -3223,13 +3166,29 @@ function AdjustPanel({
   }
 
   return (
-    <section className="surface" data-active-plan-id={ranked.plan.id}>
+    <section className="surface adjust-page" data-active-plan-id={ranked.plan.id}>
       <div className="section-heading">
         <span className="eyebrow">LumaDate Concierge</span>
-        <h2>Adjust the plan by asking for one clear change.</h2>
+        <h1 tabIndex={-1}>Adjust your date.</h1>
+      </div>
+      {message && <p className="mock-update" role="status">{message}</p>}
+      {message && (
+        <button type="button" className="primary wide" onClick={onGoItinerary}>
+          Open adjusted itinerary
+        </button>
+      )}
+      <section className="adjust-venue-entry" aria-label="Selected venue">
+        <div>
+          <span className="eyebrow">Venue</span>
+          <h3>{selectedVenue?.venue.name ?? primaryAnchor(ranked.plan, ranked.meetArea)}</h3>
+          <p>{selectedVenue?.reason ?? 'Automatically chosen to fit this plan.'}</p>
+        </div>
+        <button type="button" className="secondary" onClick={onReviewVenue}>Review or change venue</button>
+      </section>
+      <div className="section-heading compact-heading">
+        <h2>Ask for one change</h2>
         <p>Local mock. No hosted AI or messages.</p>
       </div>
-
       <section className="concierge" aria-label="LumaDate Concierge">
         <div className="concierge-log" role="log" aria-live="polite" aria-relevant="additions">
           {messages.map((chatMessage) => (
@@ -3284,7 +3243,7 @@ function AdjustPanel({
                 <small>{currentCanonical.anchorPlace?.name ?? primaryAnchor(ranked.plan, currentCanonical.meetArea)}</small>
                 <small>{formatDuration(ranked.plan.estimatedDurationMinutes)} | {formatCostRange(ranked.plan.estimatedCostTotal)}</small>
               </div>
-              <span className="concierge-arrow" aria-hidden="true">to</span>
+              <span className="concierge-arrow" aria-hidden="true"><PlanIcon name="arrow" /></span>
               <div
                 className="concierge-plan after"
                 data-plan-id={targetRanked.plan.id}
@@ -3304,26 +3263,14 @@ function AdjustPanel({
         )}
       </section>
 
-      {message && <p className="mock-update" role="status">{message}</p>}
-      {message && (
-        <button type="button" className="primary wide" onClick={onGoItinerary}>
-          Open adjusted itinerary
+      <div className="inline-actions">
+        <button type="button" className="secondary" onClick={onOpenLate}>
+          Open running-late assistant
         </button>
-      )}
-      <section className="adjust-venue-entry" aria-label="Selected venue">
-        <div>
-          <span className="eyebrow">Venue</span>
-          <h3>{selectedVenue?.venue.name ?? primaryAnchor(ranked.plan, ranked.meetArea)}</h3>
-          <p>{selectedVenue?.reason ?? 'Automatically chosen to fit this plan.'}</p>
-        </div>
-        <button type="button" className="secondary" onClick={onReviewVenue}>Review or change venue</button>
-      </section>
-      <button type="button" className="secondary wide" onClick={onOpenLate}>
-        Open running-late assistant
-      </button>
-      <button type="button" className="ghost wide" onClick={onOpenExit}>
-        Help me leave
-      </button>
+        <button type="button" className="ghost" onClick={onOpenExit}>
+          Help me leave
+        </button>
+      </div>
     </section>
   )
 }
@@ -3359,10 +3306,12 @@ function AlertsPanel({
     <section className="surface">
       <div className="section-heading">
         <span className="eyebrow">Demo reminders</span>
-        <h2>Copyable reminder checklist.</h2>
+        <h1 tabIndex={-1}>Your reminder checklist.</h1>
+        <p>Copy these prompts into your own calendar. No notifications are scheduled.</p>
       </div>
       <TonightModeCard ranked={ranked} canonical={canonical} onOpenReminders={onOpenReminders} />
       <div className="alert-list">
+        {!alerts.length && <p>No reminders selected. Edit your list to add a prompt.</p>}
         {alerts.map((alert) => (
           <p key={alert}>{alert}</p>
         ))}
@@ -3393,7 +3342,7 @@ function TonightModeCard({
     <section className="tonight-card">
       <div>
         <span className="state-chip">Tonight mode</span>
-        <h3>Ready when the plan starts moving.</h3>
+        <h3>Before you go</h3>
         <p>{ranked.leaveBy}. {ranked.trafficNote}. {dressWeatherNote(ranked)}</p>
       </div>
       <div className="tonight-grid">
@@ -3430,7 +3379,7 @@ function SafetyPanel({
     <section className="surface">
       <div className="section-heading">
         <span className="eyebrow">Safety share</span>
-        <h2>Share the public version of the plan.</h2>
+        <h1 tabIndex={-1}>Share the public version of the plan.</h1>
         <p>{formatPlanDate(intake.dateStart)}. Only public places and planned arrival times are included. Private home/work anchors stay out.</p>
       </div>
       <div className="public-stop-list" aria-label="Public safety stops">
@@ -3450,7 +3399,7 @@ function SafetyPanel({
           </article>
         ))}
       </div>
-      <textarea className="copy-box safety-copy" data-copy-target="safety" value={text} readOnly />
+      <textarea className="copy-box safety-copy" aria-label="Public safety note" data-copy-target="safety" value={text} readOnly />
       <div className="note-list">
         {ranked.plan.safetyNotes.map((note) => (
           <span key={note}>{note}</span>
@@ -3481,16 +3430,18 @@ function SavedSheet({
 }) {
   return (
     <SheetFrame title="Saved plans" onClose={onClose}>
-      <div className="section-heading">
-        <span className="eyebrow">Saved plans</span>
-        <h2>Your shortlist and settings.</h2>
-      </div>
+      <p className="sheet-copy">Your full-planner shortlist on this device.</p>
       {saved.length === 0 ? (
-        <p className="empty">No saved plans yet. Use Save for later on any ranked plan.</p>
+        <div className="empty">
+          <PlanIcon name="save" size={24} />
+          <h3>No saved plans yet.</h3>
+          <p>Choose Save on a plan when comparing options. It will appear here.</p>
+        </div>
       ) : (
         <div className="saved-list">
           {saved.map((item) => (
             <div className="saved-card" key={item.id}>
+              <PlanPrint planId={item.planId} />
               <div>
                 <strong>{item.title}</strong>
                 <p>{item.meetArea}</p>
@@ -3526,8 +3477,9 @@ function PrivacyCard({
 }) {
   const canonical = canonicalPlanFor(ranked, intake, selectedVenue)
   return (
-    <section className="side-card">
-      <span className="eyebrow">Privacy-aware meet point</span>
+    <section className="side-card meet-card">
+      <PlanPrint planId={ranked.plan.id} />
+      <span className="eyebrow">Meeting point</span>
       <h3>{meetingLabels[intake.meetingMode]}</h3>
       <p>{canonical.meetArea}</p>
       <small>Exact home or work addresses are not included in invites or safety shares.</small>
@@ -3560,18 +3512,17 @@ function SettingsCard({
   onClear: () => void
 }) {
   return (
-    <section className="side-card">
-      <span className="eyebrow">Defaults</span>
+    <section className="side-card prefs-card">
+      <span className="eyebrow">Planning settings</span>
       <label className="setting-group">
-        <strong>Optional recommendations</strong>
-        <span>First-date safe</span>
+        <span><strong>First-date safe</strong> Favor public places with easy exits.</span>
         <input
           type="checkbox"
           checked={intake.firstDateSafeMode}
           onChange={(event) => onChange('firstDateSafeMode', event.target.checked)}
         />
       </label>
-      <p className="privacy-note"><strong>Always-on privacy</strong> Private origin is hidden and cannot be included in shared plan text.</p>
+      <p className="privacy-note">Your private starting point always stays out of shared plans.</p>
       <button type="button" className="ghost wide" onClick={onClear}>
         Clear planning data
       </button>
@@ -3706,7 +3657,7 @@ function LateSheet({
           </button>
         ))}
       </div>
-      <textarea className="copy-box" data-copy-target="late" value={message} readOnly />
+      <textarea className="copy-box" aria-label="Running late message" data-copy-target="late" value={message} readOnly />
       <div className="button-grid">
         <button type="button" className="primary" onClick={() => onCopy('Late copied', message, '[data-copy-target="late"]')}>
           {copied === 'Late copied' ? 'Copied' : 'Copy message'}
@@ -3742,7 +3693,8 @@ function SafetySheet({
   const text = safetyText(ranked, intake, selectedVenue)
   return (
     <SheetFrame title="Safety share" onClose={onClose}>
-      <textarea className="copy-box safety-copy" data-copy-target="safety-sheet" value={text} readOnly />
+      <p className="sheet-copy">Send this to someone you trust. It lists public stops, not your private starting point. Nothing is sent automatically.</p>
+      <textarea className="copy-box safety-copy" aria-label="Public safety note" data-copy-target="safety-sheet" value={text} readOnly />
       <button type="button" className="primary wide" onClick={() => onCopy('Safety copied', text, '[data-copy-target="safety-sheet"]')}>
         {copied === 'Safety copied' ? 'Copied' : 'Copy safety text'}
       </button>
@@ -3775,7 +3727,7 @@ Booking note: ${bookingLabels[ranked.plan.bookingType]}`
 
   return (
     <SheetFrame title="Invite starter" onClose={onClose}>
-      <p className="sheet-copy">Pick a tone, edit the message, and copy it yourself. LumaDate never auto-messages.</p>
+      <p className="sheet-copy">Choose an opening line or edit it below. Your public itinerary follows automatically. LumaDate never sends messages.</p>
       <div className="starter-list">
         {inviteStarters.map((starter) => (
           <button
@@ -3791,6 +3743,7 @@ Booking note: ${bookingLabels[ranked.plan.bookingType]}`
       </div>
       <textarea
         className="copy-box"
+        aria-label="Invite with public itinerary"
         data-copy-target="invite"
         value={inviteText}
         onChange={(event) => onInviteDraft(event.target.value.split('\n\nPlan:')[0])}
@@ -3833,13 +3786,13 @@ function AssistantSheet({
         ))}
       </div>
       <div className="button-grid">
-        <button type="button" className="secondary">
+        <button type="button" disabled className="secondary">
           Demo: re-rank if plans change
         </button>
-        <button type="button" className="secondary">
+        <button type="button" disabled className="secondary">
           Demo: draft venue message
         </button>
-        <button type="button" className="ghost">
+        <button type="button" disabled className="ghost">
           Demo only, confirmation required
         </button>
       </div>
@@ -4011,8 +3964,8 @@ function SheetFrame({ title, children, onClose }: { title: string; children: Rea
       }
       if (event.key !== 'Tab' || !sheetRef.current) return
       const focusable = [...sheetRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-      )]
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])',
+      )].filter((element) => element.getClientRects().length > 0)
       if (!focusable.length) return
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
@@ -4041,7 +3994,7 @@ function SheetFrame({ title, children, onClose }: { title: string; children: Rea
             Close
           </button>
         </div>
-        {children}
+        <div className="sheet-body">{children}</div>
       </section>
     </div>
   )

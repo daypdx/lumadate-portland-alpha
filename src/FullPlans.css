@@ -1,0 +1,161 @@
+/* Comparison: single picks read across, alternatives line up side by side. */
+.results-intro, .timeline-header, .itinerary-end, .adjust-venue-entry {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.results-intro h1 { font-size: clamp(32px, 3.65vw, 46px); }
+.results-intro button, .itinerary-end button, .adjust-venue-entry button { flex: none; }
+.alpha-plan-ribbon { font-size: 14px; margin-top: 6px; }
+.ai-composition-note { margin-top: 18px; background: var(--wash); border-radius: 10px; padding: 16px; }
+.ai-composition-note .eyebrow { display: block; margin-bottom: 5px; }
+.result-group { margin-top: 32px; }
+.result-group-heading { margin-bottom: 16px; display: flex; gap: 10px 24px; align-items: baseline; flex-wrap: wrap; border-top: 1px solid var(--rule); padding-top: 24px; }
+.result-group-heading p { font-size: 14px; }
+.result-group:not(.alternatives) { margin-top: 22px; }
+.result-group:not(.alternatives) .result-group-heading { border: none; padding-top: 0; margin-bottom: 10px; }
+.result-group .eyebrow { font-family: var(--font); color: var(--accent); }
+.result-list { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.result-card { display: flex; flex-direction: column; }
+.result-card.selected, .result-card.ai-preview-pick { border-color: var(--pine); box-shadow: 0 0 0 1px var(--pine); }
+.result-card > .plan-print { border-radius: 15px 15px 0 0; aspect-ratio: 2.2; }
+.result-body { display: flex; flex-direction: column; flex: 1; padding: clamp(16px, 2vw, 26px); gap: 12px; padding-bottom: 12px; }
+.result-card-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.selected-plan-note { background: var(--wash); padding: 4px 8px; border-radius: 6px; font-size: 13px; color: var(--pine); font-weight: 650; }
+.result-body h3 { font-size: clamp(28px, 2.7vw, 36px); }
+.result-body > p { font-size: 15px; }
+.result-card.alternative .score { color: var(--accent); }
+.result-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; border-top: 1px solid var(--rule); padding-block: 16px 6px; margin-top: 4px; }
+.result-meta dt, .summary-grid strong { color: var(--muted); font-size: 11px; margin-bottom: 5px; }
+.result-meta dd, .summary-grid span { font-size: 15px; line-height: 1.4; font-weight: 550; }
+.result-warnings, .venue-specific-caution, .venue-coverage-note {
+  display: grid; gap: 6px; border-radius: 8px; background: var(--notice); padding: 10px 12px; color: var(--ink); font-size: 14px;
+}
+.result-card-actions { display: grid; gap: 9px; grid-template-columns: 1fr auto; margin-top: auto; padding-top: 6px; }
+.result-card-actions button { padding-inline: 13px; }
+.result-details { border-top: 1px solid var(--rule); }
+.result-details p, .result-details small { display: block; font-size: 14px; margin-block: 6px; }
+.result-stops { list-style: none; padding: 0; font-size: 14px; }
+.result-stops li { display: grid; grid-template-columns: 72px 1fr; align-items: baseline; padding-block: 6px; border-bottom: 1px solid var(--rule); }
+@media (min-width: 761px) {
+  .result-card:only-child { display: grid; grid-template-columns: 36% minmax(0, 1fr); padding: 14px; gap: 10px; align-items: start; }
+  .result-card:only-child .plan-print { aspect-ratio: auto; height: 100%; min-height: 290px; max-height: 445px; border-radius: 10px; }
+  .result-card:only-child .result-body { padding-block: 12px 0; }
+  .result-card:only-child .result-card-actions { grid-template-columns: minmax(180px, 235px) auto; justify-content: start; }
+  .result-card:only-child .result-meta { grid-template-columns: 1.2fr 1.4fr 1fr .8fr; }
+  .results-settings-only .prefs-card { grid-template-columns: 1fr 1fr auto; align-items: center; gap: 14px 30px; }
+  .results-settings-only .prefs-card .eyebrow { grid-column: 1 / -1; }
+}
+
+/* Itinerary, checklist and public stops */
+.meet-card .plan-print { margin-bottom: 10px; aspect-ratio: 1.6; }
+.meet-card small { padding-top: 10px; border-top: 1px solid var(--rule); }
+.prefs-card .setting-group { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; font-weight: 400; color: var(--muted); font-size: 14px; }
+.setting-group strong { display: block; color: var(--ink); font-size: 16px; }
+.prefs-card .ghost { justify-self: start; width: auto; color: var(--accent); font-size: 14px; padding-inline: 0; }
+.plan-summary { display: grid; gap: 12px; }
+.summary-topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.summary-topline > span:last-child { font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 550; }
+.plan-summary h1, .venue-review h1 { font-size: clamp(34px, 3.7vw, 49px); }
+.summary-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; margin-top: 6px; padding-block: 16px; border-block: 1px solid var(--rule); }
+.itinerary-date { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--pine); }
+.itinerary-date svg { flex: none; }
+.itinerary-primary-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.itinerary-primary-actions > * { flex: 1 1 auto; padding-inline: 12px; }
+.itinerary-verification-note { color: var(--muted); font-size: 14px; }
+.itinerary .itinerary-verification-note { margin-top: -10px; }
+.timeline-header { border-top: 1px solid var(--rule); padding-top: 16px; }
+.timeline-header .ghost { flex: none; }
+.timeline { list-style: none; padding: 0; }
+.timeline-row { display: grid; grid-template-columns: 78px 1fr; position: relative; }
+.timeline-row > div { padding: 0 0 18px 24px; position: relative; }
+.timeline-row:not(:last-child) > div::before { content: ''; position: absolute; left: 0; top: 10px; bottom: -10px; border-left: 1px dashed var(--pine); }
+.timeline-row > div::after { content: ''; position: absolute; top: 5px; left: -5px; width: 11px; height: 11px; border: 2px solid var(--pine); border-radius: 50%; background: var(--sheet); }
+.timeline-row:first-child > div::after { background: var(--pine); }
+.timeline-row:last-child > div { padding-bottom: 0; }
+.timeline-row strong { display: block; font: 500 clamp(22px, 2vw, 26px)/1.12 var(--display); letter-spacing: -.025em; }
+.timeline-place { color: var(--pine); font-weight: 650; font-size: 15px; display: block; margin-top: 5px; }
+.timeline-row p { margin-top: 6px; font-size: 15px; }
+.timeline-row time, .result-stops time, .public-stop-card time { color: var(--pine); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; }
+.inline-link { font-size: 14px; gap: 4px; }
+.itinerary-end, .tonight-card, .adjust-venue-entry, .mock-update, .adjustment-banner { background: var(--wash); padding: 18px; border-radius: 12px; }
+.itinerary-end p, .tonight-card p, .adjust-venue-entry p, .mock-update, .adjustment-banner { font-size: 15px; color: var(--pine); }
+.itinerary-end strong { display: block; }
+.compact-tools { border-top: 1px solid var(--rule); }
+.secondary-tool-grid { margin-top: 4px; }
+.secondary-tool-grid button { border-color: var(--rule); }
+.tonight-card, .public-stop-card > div, .note-list { display: grid; gap: 8px; }
+.tonight-card h3 { margin-block: 8px 6px; }
+.tonight-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-block: 8px; font-size: 14px; }
+.tonight-card .secondary { justify-self: start; width: auto; background: transparent; }
+.alert-list p { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--rule); font-size: 15px; color: var(--ink); }
+.alert-list p::before { content: ''; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; flex: none; background: var(--pine); }
+.public-stop-card { display: grid; grid-template-columns: 86px 1fr; align-items: baseline; padding-block: 14px; border-top: 1px solid var(--rule); }
+.public-stop-card .inline-link { justify-self: start; }
+.public-stop-card span, .note-list span { color: var(--muted); font-size: 15px; }
+
+/* Changes and evidence */
+.adjust-venue-entry h3 { margin-block: 6px; }
+.concierge, .concierge-form, .concierge-proposal { display: grid; gap: 14px; }
+.concierge-log { display: flex; flex-direction: column; gap: 10px; max-height: 280px; overflow: auto; overscroll-behavior: contain; }
+.concierge-message { align-self: flex-start; max-width: 91%; padding: 12px 16px; border-radius: 6px 14px 14px 14px; background: var(--paper); color: var(--ink); font-size: 15px; }
+.concierge-message span { display: block; margin-bottom: 4px; color: var(--pine); font-size: 13px; font-weight: 700; }
+.concierge-message.user { align-self: flex-end; background: var(--wash); border-radius: 14px 6px 14px 14px; }
+.concierge-suggestions, .concierge-form > div { display: flex; gap: 8px; }
+.concierge-suggestions { flex-wrap: wrap; }
+.concierge-suggestion { font-size: 14px; padding: 9px 12px; color: var(--pine); }
+.concierge-form { gap: 8px; }
+.concierge-form label { min-height: 44px; align-content: center; margin-bottom: -7px; }
+.concierge-form button { flex: none; }
+.concierge-proposal { padding-block: 20px; border-block: 1px solid var(--rule); }
+.concierge-proposal-heading h3 { margin-block: 8px; }
+.concierge-comparison { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; }
+.concierge-plan { display: grid; gap: 8px; align-content: start; background: var(--paper); border-radius: 10px; padding: 16px; }
+.concierge-plan span { color: var(--pine); font-size: 14px; font-weight: 650; }
+.concierge-plan.after { background: var(--wash); }
+.concierge-arrow { align-self: center; }
+.venue-review .venue-back { justify-self: start; padding: 0; }
+.curation-disclaimer { font-size: 15px; }
+.venue-review-grid { display: grid; gap: 18px; }
+.curated-venue-card { border-top: 1px solid var(--rule); padding: 20px 0 0; display: grid; gap: 10px; }
+.curated-venue-card.selected { background: var(--wash); border-top: 0; border-radius: 12px; padding: 18px; }
+.venue-kind { display: block; font-size: 13px; margin-block: 4px 10px; color: var(--muted); }
+.curated-venue-card > div:first-child > strong { display: block; font: 500 28px/1.15 var(--display); letter-spacing: -.025em; }
+.curated-venue-card p, .venue-match-reason { font-size: 15px; }
+.venue-flex-options { display: flex; gap: 10px 20px; flex-wrap: wrap; align-items: baseline; }
+.venue-flex-options a { font-size: inherit; }
+.venue-evidence { border-top: 1px solid var(--rule); }
+.place-actions > * { padding-inline: 10px; font-size: 14px; }
+@media (max-width: 680px) {
+  .results-intro, .itinerary-end, .adjust-venue-entry { align-items: stretch; flex-direction: column; gap: 10px; }
+  .results-intro button { align-self: flex-start; min-height: 44px; }
+  .result-group { margin-top: 20px; }
+  .result-group-heading { padding-top: 18px; }
+  .alternatives .result-group-heading h2 { font-size: 26px; }
+  .result-list { grid-template-columns: 1fr; }
+  .result-card > .plan-print { aspect-ratio: 2.5; }
+  .itinerary, .adjust-page { gap: 16px; }
+  .summary-grid { grid-template-columns: 1fr 1fr; }
+  .summary-grid span, .result-meta dd { font-size: 14px; }
+  .itinerary-primary-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .itinerary-primary-actions > :nth-child(2) { grid-area: 2/1/3/-1; }
+  .itinerary-primary-actions .primary:has(+ :last-child) { grid-column: 1 / -1; }
+  .itinerary-primary-actions > * { font-size: 14px; padding-inline: 6px; }
+  .timeline-row { grid-template-columns: 70px 1fr; }
+  .timeline-row > div { padding-left: 16px; }
+  .timeline-row time, .public-stop-card time { font-size: 13px; }
+  .timeline-header { gap: 6px; }
+  .timeline-header button { font-size: 14px; }
+  .timeline-place, .timeline-row p { font-size: 14px; }
+  .public-stop-card { grid-template-columns: 74px 1fr; }
+  .concierge-comparison { grid-template-columns: 1fr; gap: 6px; }
+  .concierge-arrow { justify-self: center; transform: rotate(90deg); }
+  .place-actions { display: grid; grid-template-columns: repeat(2, 1fr); }
+
+}
+@media (max-width: 380px) {
+  .summary-topline { font-size: 11px; }
+  .itinerary-primary-actions svg, .timeline-header svg { display: none; }
+  .tonight-grid { grid-template-columns: 1fr; }
+  .result-card-actions button { padding-inline: 8px; font-size: 14px; }
+  .result-card-actions .secondary svg { display: none; }
+  .summary-grid { gap: 14px 8px; }
+}

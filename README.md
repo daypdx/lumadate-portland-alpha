@@ -12,11 +12,12 @@ Controlled Portland web alpha for LumaDate, a guest-first date itinerary planner
 
 ## Entry points
 
-- `/` opens an editable sample built from the Portland venue catalog. Quick edits propose changes; applying a change updates the route and invitation. Only explicit bookmarks persist.
+- `/` opens an editable sample built from the Portland venue catalog. Use Explore to browse six illustrated itineraries, filter by price or activity, and preview a change. My plan returns to the accepted itinerary. Only explicit bookmarks persist in the quick planner. The artwork is illustrative, not a map or venue photograph.
+- Pocket guide follows the accepted stops without location access. Applying or undoing a change updates the guide, route and invitation. Preview invite offers text and a locally drawn PNG postcard. The guest acknowledgment comes before copying text or generating the postcard. Previewing the image does not download it; choose Download card to save the PNG. Downloaded files are independent of browser bookmarks.
 - `/#guided` starts with preferences. `/#ideas` starts with comparison. Both use the same quick planner and saved list.
 - `/?mode=full` opens the full planner, including its original saved plans, preferences, safety tools and mock concierge. Existing `?aiPreview=mock` links still use that planner. These paths are relative to the Pages project directory.
 
-Quick suggestions are local rules, not live venue searches. Invitation text is derived from the selected stops and timing, not the user's budget or the internal matching reasons.
+Quick suggestions are local rules, not live venue searches. Invitation content is derived from the selected stops and timing, not the user's budget or the internal matching reasons.
 
 ## Local development
 

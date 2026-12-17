@@ -1,7 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-// Each entry owns its stylesheet and loads only the planner it needs.
+import './studio.css'
+
+// Share the type and palette; lazy-load each planner's controls.
 const query = new URLSearchParams(window.location.search)
 const detailed = query.get('mode') === 'full' || query.has('aiPreview')
 const root = createRoot(document.getElementById('root')!)

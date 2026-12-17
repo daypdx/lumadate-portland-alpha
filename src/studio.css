@@ -1,0 +1,55 @@
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/dm-sans.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Newsreader';
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/newsreader.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Newsreader';
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/newsreader-italic.woff2') format('woff2');
+}
+:root {
+  --paper: #faf7ef;
+  --sheet: #fffdf7;
+  --ink: #172e34;
+  --muted: #596765;
+  --rule: #d8d7c9;
+  --accent: #bb3d29;
+  --pine: #16594f;
+  --wash: #e4eee6;
+  --font: 'DM Sans', sans-serif;
+  --display: 'Newsreader', Georgia, serif;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--paper);
+  color-scheme: light;
+}
+.studio-brand {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+  font: 500 clamp(27px, 3vw, 35px) / 1 var(--display);
+  letter-spacing: -0.06em;
+  color: #172e34;
+  padding-top: 4px;
+}
+.studio-brand img {
+  display: block;
+  width: 1.04em;
+  height: 1.04em;
+  transform: translateY(-0.08em);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}

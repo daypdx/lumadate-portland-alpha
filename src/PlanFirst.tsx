@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { Invitation } from './Invitation'
 import {
   activeDate,
   areas,
@@ -8,9 +8,9 @@ import {
   date,
   duration,
   heading,
-  invite,
   keyFor,
   modify,
+  moods,
   names,
   replaceStop,
   route,
@@ -25,7 +25,9 @@ import {
 import { bookmarks, quickKey, changeBookmark } from './planStorage'
 import { PlanIcon as Icon } from './PlanIcon'
 import { Compare, Consent, Editor, Sheet, Stops } from './PlannerSheet'
-import mark from './assets/mark.png'
+import { StudioBrand } from './StudioBrand'
+import { PocketGuide } from './PocketGuide'
+import { Guide, imageFor } from './Guide'
 import './plan-first.css'
 
 type Panel =
@@ -35,9 +37,9 @@ type Panel =
   | 'swap'
   | 'proposal'
   | 'route'
+  | 'guide'
   | 'invite'
   | 'saveConsent'
-  | 'copyConsent'
   | 'library'
   | 'about'
   | 'error'
@@ -67,10 +69,8 @@ export default function PlanFirst() {
   const [books, setBooks] = useState(bookmarks)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [copyStatus, setCopyStatus] = useState('')
   const allowed = useRef(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const text = useRef<HTMLTextAreaElement>(null)
   const saved = books.some((q) => keyFor(q) === keyFor(plan))
   const [first, last] = heading(plan).split(' & ')
   const close = () => show(null)
@@ -152,29 +152,15 @@ export default function PlanFirst() {
     else if (allowed.current) updateBooks(plan, 'save')
     else show('saveConsent')
   }
-  async function copy() {
-    if (!activeDate(plan)) {
-      setError('The start time has passed. Choose a future date before copying the invitation.')
-      show('error')
-      return
-    }
-    if (!allowed.current) {
-      show('copyConsent')
-      return
-    }
-    // The field must be mounted and the clipboard call must stay in the user gesture.
-    if (panel === 'copyConsent') flushSync(() => show('invite'))
-    const field = text.current
-    if (!field) return
-    try {
-      await navigator.clipboard.writeText(field.value)
-      if (field.isConnected) setCopyStatus('Copied to your clipboard. Nothing was sent.')
-    } catch {
-      if (!field.isConnected) return
-      field.focus()
-      field.select()
-      setCopyStatus('Clipboard unavailable. The draft is selected so you can copy it manually.')
-    }
+  function jump(id: 'board' | 'discover') {
+    setNotice('')
+    const target = document.getElementById(id)
+    target?.querySelector<HTMLElement>('h1,h2')?.focus({ preventScroll: true })
+    const header = document.querySelector<HTMLElement>('.mast')
+    const inset = header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0
+    window.scrollTo({
+      top: id === 'board' ? 0 : (target?.getBoundingClientRect().top ?? 0) + window.scrollY - inset,
+    })
   }
   function overlay() {
     switch (panel) {
@@ -336,6 +322,7 @@ export default function PlanFirst() {
               </>
             }
           >
+            <img className="strip" src={imageFor(next.stops)} alt="" />
             <p>{detail}</p>
             <Stops plan={next} />
             <div className="diff">
@@ -348,6 +335,8 @@ export default function PlanFirst() {
           </Sheet>
         )
       }
+      case 'guide':
+        return <PocketGuide plan={plan} close={close} />
       case 'route':
         return (
           <Sheet
@@ -370,37 +359,23 @@ export default function PlanFirst() {
         )
       case 'invite':
         return (
-          <Sheet
-            label="Private draft"
-            title="Preview invite"
+          <Invitation
+            plan={plan}
+            allowed={allowed}
             close={close}
-            actions={
-              <>
-                <button className="alt" onClick={close}>
-                  Close draft
-                </button>
-                <button className="main" onClick={() => void copy()}>
-                  Copy invite <Icon name="copy" size={16} />
-                </button>
-              </>
-            }
-          >
-            <p>Only the public stops and timing are in the draft. Your budget stays private.</p>
-            <textarea ref={text} rows={6} aria-label="Invitation text" value={invite(plan)} readOnly />
-            <p role="status" className="hint">
-              {copyStatus || 'Nothing is sent. Copy the text and edit it in your own messages.'}
-            </p>
-          </Sheet>
+            expired={() => {
+              setError('The start time has passed. Choose a future date before sharing the invitation.')
+              show('error')
+            }}
+          />
         )
-      case 'copyConsent':
       case 'saveConsent':
         return (
           <Consent
-            back={() => show(panel === 'copyConsent' ? 'invite' : null)}
+            back={close}
             proceed={() => {
               allowed.current = true
-              if (panel === 'copyConsent') void copy()
-              else updateBooks(plan, 'save')
+              updateBooks(plan, 'save')
             }}
           />
         )
@@ -419,7 +394,7 @@ export default function PlanFirst() {
             {books.length ? (
               <p className="hint">Stored in this browser. Choose a plan to reopen it.</p>
             ) : (
-              <p>No saved plans yet. Use the bookmark on the cover to save one here.</p>
+              <p>No saved plans yet. Use the bookmark by your plan’s title to save one here.</p>
             )}
             {books.map((q) => (
               <div className="savedRow" key={keyFor(q)}>
@@ -510,8 +485,9 @@ export default function PlanFirst() {
               or call.
             </p>
             <p className="tip">
-              <b>Save on this device.</b>Only bookmarked quick plans persist here. Remove them in Saved.
-              The full planner has its own list and more preferences.
+              <b>Save on this device.</b>Only bookmarked quick plans persist here. Remove bookmarks in
+              Saved. Delete downloaded postcards separately from your device. The full planner has its
+              own list and more preferences.
             </p>
             <div className="links">
               <a href="font-licenses.txt" {...external}>
@@ -526,61 +502,76 @@ export default function PlanFirst() {
   }
   return (
     <>
-      <header className="shell">
-        <div className="brand">
-          <img width="43" height="43" alt="" src={mark} />
-          LumaDate
-        </div>
+      <header className="shell mast">
+        <StudioBrand />
         <span className="city">
-          <Icon name="pin" size={17} />
-          Portland, OR
+          <Icon name="pin" size={17} /> Portland, OR
         </span>
-        <button id="saved" onClick={() => show('library')}>
-          <Icon name="save" size={18} />
-          Saved{books.length ? ` (${books.length})` : ''}
-        </button>
-      </header>
-      <main className="shell" id="board">
-        <section className="cover">
-          <div className="scene" />
-          <div className="intro">
-            <div className="eyebrow">
-              <span>{example ? 'Sample plan' : 'Your plan'}</span>
-              <i />
-              {areas[plan.area]}
+        <nav aria-label="Planner">
+          <button onClick={() => jump('discover')}>Explore</button>
+          <button onClick={() => jump('board')}>My plan</button>
+          <a className="full" href="?mode=full">
+            Full planner <Icon name="ext" size={15} />
+          </a>
+          <button id="saved" onClick={() => show('library')}>
+            <Icon name="save" size={18} />
+            Saved{books.length ? ` (${books.length})` : ''}
+          </button>
+        </nav>
+      </header>{' '}
+      <main className="shell">
+        <section id="board" aria-labelledby="title">
+          <div className="left-page">
+            <div className="print-face" key={imageFor(plan.stops)}>
+              <img width="1440" height="1080" alt="" src={imageFor(plan.stops)} fetchPriority="high" />
+              <button className="pocket" aria-label="Open pocket guide" onClick={() => show('guide')}>
+                <Icon name="book" size={17} />
+                Pocket guide
+              </button>
             </div>
-            <h1 tabIndex={-1} ref={titleRef}>
-              {first} <em>&amp; {last}</em>
-            </h1>
-            <div className="meta">
-              <span>
-                <Icon name="cal" size={17} />
-                {date(plan)}
-              </span>
-              <span>
-                <Icon name="clock" size={17} />
-                {duration(plan.length)}
-              </span>
-              <span>{cost(plan)}</span>
+            <div className="tools">
+              {(Object.keys(quickLabels) as Quick[]).map((kind) => (
+                <button key={kind} onClick={() => quick(kind)}>
+                  <Icon
+                    name={kind === 'later' ? 'clock' : kind === 'indoors' ? 'rain' : 'coin'}
+                    size={18}
+                  />
+                  {quickLabels[kind]}
+                </button>
+              ))}
             </div>
           </div>
-          <button
-            className={saved ? 'save marked' : 'save'}
-            onClick={toggle}
-            aria-pressed={saved}
-            aria-label={saved ? 'Remove saved plan' : 'Save plan'}
-          >
-            <Icon name="save" size={21} />
-          </button>
-        </section>
-        <div className="layout">
-          <section className="run">
-            <div className="row">
-              <h2>Your {plan.start < 720 ? 'morning' : plan.start < 960 ? 'afternoon' : 'evening'}</h2>
-              <button className="stroked" onClick={edit}>
-                <Icon name="edit" size={17} />
-                Edit plan
+          <div className="right-page">
+            <div className="intro">
+              <div className="eyebrow">
+                <span>{example ? 'Sample plan' : 'Your plan'}</span> <i />
+                {areas[plan.area]}
+              </div>
+              <button
+                className={saved ? 'save marked' : 'save'}
+                onClick={toggle}
+                aria-pressed={saved}
+                aria-label={saved ? 'Remove saved plan' : 'Save plan'}
+              >
+                <Icon name="save" size={21} />
               </button>
+              <h1 tabIndex={-1} ref={titleRef} id="title">
+                {first} <em>&amp; {last}</em>
+              </h1>
+              <div className="meta">
+                <button
+                  onClick={edit}
+                  aria-label={`Edit date and time: ${date(plan)} at ${time(plan.start)}`}
+                >
+                  <Icon name="cal" size={17} />
+                  {date(plan)}
+                </button>
+                <span>
+                  <Icon name="clock" size={17} />
+                  {duration(plan.length)}
+                </span>
+                <span>{cost(plan)}</span>
+              </div>
             </div>
             {expired && (
               <p className="notice">
@@ -589,16 +580,12 @@ export default function PlanFirst() {
             )}
             <ol id="stops">
               {plan.stops.map((id, k) => {
-                const v = venues[id],
-                  [hour, suffix] = at(plan, k).split(' ')
+                const v = venues[id]
                 return (
                   <li key={id}>
-                    <time>
-                      {hour}
-                      <small>{suffix}</small>
-                    </time>
-                    <span className="station">
-                      <Icon name={v.kind} size={21} />
+                    <time>{at(plan, k)}</time>
+                    <span className={'station ' + v.kind}>
+                      <Icon name={v.kind} size={20} />
                     </span>
                     <button
                       className="venue"
@@ -614,20 +601,28 @@ export default function PlanFirst() {
                           {v.description}
                         </span>
                       </span>
-                      <Icon name="next" size={18} />
+                      <Icon name="next" size={17} />
                     </button>
                   </li>
                 )
               })}
             </ol>
-            <div className="under">
-              <button className="plain" onClick={() => show('route')}>
+            <div className="tools-small">
+              <button onClick={() => show('route')}>
                 <Icon name="fold" size={17} />
                 View route
               </button>
+              <button
+                onClick={() => {
+                  setDraft(plan)
+                  show('ideas')
+                }}
+              >
+                <Icon name="swap" size={17} />
+                Other ideas
+              </button>
               {previous && (
                 <button
-                  className="plain"
                   onClick={() => {
                     finish(previous.plan, previous.example, 'Change undone')
                     setPrevious(null)
@@ -637,37 +632,17 @@ export default function PlanFirst() {
                   Undo change
                 </button>
               )}
-              <button
-                className="plain"
-                onClick={() => {
-                  setDraft(plan)
-                  show('ideas')
-                }}
-              >
-                <Icon name="swap" size={17} />
-                Other ideas
+            </div>
+            {pending && (
+              <button className="review" onClick={() => show('proposal')}>
+                Review pending change <Icon name="arrow" size={17} />
               </button>
-            </div>
-          </section>
-          <aside>
-            <div className="helper">
-              <h2>
-                <Icon name="star" size={21} /> Fine-tune the plan
-              </h2>
-              <div className="tools">
-                {(Object.keys(quickLabels) as Quick[]).map((kind) => (
-                  <button key={kind} onClick={() => quick(kind)}>
-                    {quickLabels[kind]}
-                  </button>
-                ))}
-              </div>
-              {pending && (
-                <button className="plain" onClick={() => show('proposal')}>
-                  Review pending change <Icon name="next" size={15} />
-                </button>
-              )}
-            </div>
-            <div className="cta">
+            )}
+            <div className="actions">
+              <button className="alt" onClick={edit}>
+                <Icon name="edit" size={17} />
+                Edit plan
+              </button>
               <button
                 className="main"
                 onClick={() => {
@@ -675,19 +650,27 @@ export default function PlanFirst() {
                     edit()
                     return
                   }
-                  setCopyStatus('')
                   show('invite')
                 }}
               >
-                {expired ? 'Choose a new date' : 'Preview invite'} <Icon name="share" size={20} />
+                {expired ? 'Choose a new date' : 'Preview invite'} <Icon name="share" size={18} />
               </button>
             </div>
-            <p className="note">
-              {example ? 'Example only. ' : ''}Check hours, travel time and prices before you go. Nothing
-              is booked.
-            </p>
-          </aside>
-        </div>
+            <p className="note">Check hours, travel time and prices. Nothing is booked.</p>
+          </div>
+        </section>
+        <Guide
+          current={plan}
+          goBack={() => jump('board')}
+          review={(q, note) =>
+            propose(
+              q,
+              heading(q),
+              `${note} ${q.day !== plan.day ? `Moves your plan from ${date(plan)} to ${date(q)}. ` : ''}` +
+                `New settings: ${areas[q.area]} · Up to $${q.budget} for two · ${moods[q.mood]}.`,
+            )
+          }
+        />
         <footer>
           <span>Portland controlled alpha</span>
           <nav aria-label="More">
@@ -697,9 +680,7 @@ export default function PlanFirst() {
             <button className="plain" onClick={() => show('safety')}>
               Safety
             </button>
-            <a className="full" href="?mode=full">
-              Full planner
-            </a>
+
             <a href="privacy.html">Privacy</a>
             <a href="terms.html">Terms</a>
             <a href="support.html">Support</a>

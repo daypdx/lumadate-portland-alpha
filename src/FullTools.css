@@ -1,0 +1,78 @@
+/* Acknowledgement stays a focused checkpoint. All other tools use one scrollable sheet. */
+.sheet-backdrop, .limits-backdrop {
+  position: fixed; inset: 0; z-index: 10;
+  display: grid; place-items: center; padding: 18px;
+  background: rgb(23 46 52 / 48%);
+}
+.sheet, .limits-dialog {
+  width: min(640px, 100%); max-height: calc(100dvh - 36px); overflow: auto;
+  background: var(--sheet); border-radius: 16px; overscroll-behavior: contain;
+  box-shadow: 0 14px 44px rgb(23 46 52 / 15%);
+}
+.limits-dialog, .sheet-body { display: grid; gap: 18px; padding: var(--pad); }
+.limits-dialog { width: min(515px, 100%); }
+.limits-dialog h2 { font-size: clamp(30px, 4vw, 41px); }
+.limits-list { padding-left: 20px; display: grid; gap: 10px; font-size: 15px; }
+.limits-list li::marker { color: var(--pine); }
+.limits-check, .toggle { display: flex; align-items: center; gap: 12px; padding: 14px; cursor: pointer; font-weight: 500; }
+.limits-check { background: var(--wash); color: var(--pine); border-radius: 10px; }
+.limits-actions button { flex: 1; }
+.limits-actions .ghost { color: var(--pine); }
+.sheet-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--sheet); border-bottom: 1px solid var(--rule); position: sticky; top: 0; z-index: 2;
+  padding: 14px var(--pad);
+}
+.sheet-header h2 { font-size: clamp(28px, 3vw, 35px); }
+.sheet-header .ghost { flex: none; border-color: var(--rule); padding-inline: 14px; }
+.sheet-body .sheet-copy { font-size: 15px; }
+.copy-box { background: var(--paper); padding: 16px; height: clamp(172px, 28dvh, 340px); line-height: 1.55; }
+.copy-box[data-copy-target='invite'], .safety-copy { height: clamp(220px, 35dvh, 400px); }
+.starter-list, .exit-message-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+.starter-card, .trusted-contact-option { display: grid; gap: 4px; text-align: left; font-size: 14px; line-height: 1.42; font-weight: 500; padding: 12px; justify-content: stretch; }
+.toggle-stack { display: grid; }
+.toggle { border-bottom: 1px solid var(--rule); padding-inline: 0; }
+.toggle:has(:checked) { color: var(--pine); }
+.saved-list, .provider-list, .assistant-panel, .exit-flow-section { display: grid; gap: 14px; }
+.saved-card { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; border-bottom: 1px solid var(--rule); padding-bottom: 16px; }
+.saved-card .plan-print { aspect-ratio: 1/1; }
+.saved-card strong { display: block; font: 500 23px/1.12 var(--display); letter-spacing: -.02em; }
+.saved-card p { margin-top: 4px; font-size: 14px; }
+.saved-actions { display: grid; gap: 4px; }
+.saved-actions .ghost, .saved-list + .ghost { color: var(--accent); }
+.empty { display: grid; gap: 10px; padding: 24px; background: var(--wash); border-radius: 12px; }
+.provider-note, .provider-card, .assistant-panel p, .share-status { display: grid; justify-content: stretch; padding: 14px; background: var(--wash); border-radius: 10px; gap: 4px; color: var(--pine); }
+.provider-card-disabled { color: var(--muted); background: var(--paper); }
+.provider-card span { font-weight: 400; }
+.exit-flow-section { border-top: 1px solid var(--rule); padding-top: 20px; }
+.exit-flow-heading { display: flex; align-items: flex-start; gap: 12px; }
+.exit-step-number { display: grid; place-items: center; flex: none; font-size: 14px; font-weight: 700; color: var(--pine); background: var(--wash); width: 28px; height: 28px; border-radius: 50%; }
+.exit-flow-heading p, .pressure-exit p, .share-status, .emergency-note { font-size: 15px; margin-top: 6px; }
+.exit-message-card, .trusted-contact-option { align-content: start; }
+.exit-message-card span, .trusted-contact-option span { font-size: 13px; font-weight: 600; color: var(--pine); }
+.trusted-contact-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.trusted-contact-option small { font-size: 13px; font-weight: 400; }
+.pressure-exit .ghost { text-align: left; justify-content: start; }
+.emergency-note { display: grid; gap: 6px; border-radius: 10px; padding: 16px; background: var(--notice); color: var(--ink); }
+.emergency-note strong { color: var(--accent); }
+.toast-region { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: 24px; width: max-content; max-width: min(480px, 90%); pointer-events: none; }
+.toast { border-radius: 10px; background: var(--ink); color: var(--sheet); padding: 12px 18px; font-weight: 550; font-size: 14px; text-align: center; }
+@media (max-width: 760px) {
+  .guide-nav ~ .toast-region { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  .sheet-backdrop { padding: 0; align-items: end; }
+  .sheet { border-radius: 16px 16px 0 0; max-height: 94dvh; }
+  .sheet-body { padding-bottom: calc(20px + env(safe-area-inset-bottom)); gap: 14px; }
+  .sheet-header { padding-block: 10px; }
+  .limits-backdrop { padding: 12px; }
+  .limits-dialog { gap: 14px; max-height: calc(100dvh - 24px); }
+  .limits-list, .limits-check { font-size: 14px; }
+  .saved-card { grid-template-columns: 68px 1fr; }
+  .saved-actions { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+  .starter-list, .trusted-contact-options, .exit-message-list { grid-template-columns: 1fr; }
+  .trusted-contact-option, .starter-card { padding: 10px 12px; }
+  .trusted-contact-option { gap: 2px; }
+  .sheet-body .segmented button { padding-inline: 7px; }
+  .copy-box { padding: 12px; }
+}

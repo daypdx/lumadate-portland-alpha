@@ -1,0 +1,226 @@
+import { expect, test } from '@playwright/test'
+
+test('Portland guide: move between the current itinerary and illustrated discovery', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('navigation', { name: 'Planner' })).toBeVisible()
+  await expect(page.getByText('LumaDate', { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Explore', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Portland for two' })).toBeInViewport()
+  await page.getByRole('button', { name: 'My plan', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Books & pasta' })).toBeInViewport()
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+})
+test('filter day trips and try an illustrated date before replacing the plan', async ({ page }) => {
+  await page.goto('/')
+  const gallery = page.locator('#discover')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click('Explore')
+  await expect(gallery.locator('article')).toHaveCount(6)
+  await click('Under $40')
+  const visible = gallery.locator('article')
+  await expect(visible).toHaveCount(2)
+  await gallery.getByRole('button', { name: /Coffee & a walk/i }).click()
+  const modal = page.getByRole('dialog')
+  await expect(modal).toContainText('Wallace Park')
+  await expect(page.locator('#stops')).toContainText('Powell')
+  await click('Not now')
+  await click('Review pending change')
+  await click('Apply change')
+  await expect(page.getByRole('heading', { name: 'Coffee & a walk', exact: true })).toBeInViewport()
+  await expect(page.locator('#stops')).toContainText('Wallace Park')
+  await expect(page.locator('.intro')).toContainText('Northwest')
+  await expect(page.locator('#board .print-face img').first()).toHaveAttribute('src', /coffee.webp/)
+  await click('Undo change')
+  await expect(page.locator('#stops')).toContainText('Powell')
+  await expect(page.locator('#board .print-face img').first()).toHaveAttribute('src', /pearl.webp/)
+  expect(
+    await page
+      .locator('#board .print-face img')
+      .first()
+      .evaluate((e) => (e as HTMLImageElement).naturalWidth),
+  ).toBeGreaterThan(900)
+})
+test('open pocket guide follows the accepted stops and never needs location', async ({ page }) => {
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click('Open pocket guide')
+  const sheet = page.getByRole('dialog')
+  await expect(sheet).toContainText('1005 W Burnside')
+  await expect(sheet).toContainText('Stop 1 of 3')
+  await click('Next stop')
+  await expect(sheet).toContainText('Jamison Square')
+  await click('Previous stop')
+  await expect(sheet).toContainText('1005 W Burnside')
+  await page.keyboard.press('Escape')
+  await click('Keep it indoors')
+  await click('Apply change')
+  await click('Open pocket guide')
+  await expect(sheet).toContainText('Stop 1 of 2')
+  await click('Next stop')
+  await expect(sheet).toContainText('Piazza Italia')
+  await expect(sheet).toContainText('6:20 PM')
+  await click('Back to plan')
+  await expect(sheet).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+})
+test('postcard uses the accepted public plan and downloads only after review', async ({ page }) => {
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click('Keep it indoors')
+  await click('Apply change')
+  await click('Preview invite')
+  const draft = page.getByLabel('Invitation text')
+  const original = await draft.inputValue()
+  let downloads = 0
+  page.on('download', () => downloads++)
+  await click('Postcard')
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  await expect(page.locator('dialog img')).toHaveCount(0)
+  await click('Go back')
+  await expect(draft).toHaveValue(original)
+  await click('Postcard')
+  await page.getByRole('checkbox').check()
+  await page.keyboard.press('Escape')
+  await expect(draft).toHaveValue(original)
+  await click('Postcard')
+  await expect(page.getByRole('checkbox')).not.toBeChecked()
+  await page.getByRole('checkbox').check()
+  await click('Continue')
+  const image = page.getByRole('img', { name: /Powell.*Piazza/ })
+  await expect(image).toBeVisible()
+  await expect(image).not.toHaveAttribute('alt', /Jamison|budget|[$]/i)
+  await expect(image).toHaveJSProperty('naturalWidth', 1080)
+  await expect(image).toHaveJSProperty('naturalHeight', 1350)
+  expect(downloads).toBe(0)
+  const [file] = await Promise.all([page.waitForEvent('download'), click('Download card')])
+  expect(file.suggestedFilename()).toMatch(/^LumaDate-.*[.]png$/)
+  expect(await file.failure()).toBeNull()
+  expect(downloads).toBe(1)
+  await click('Text invite')
+  await expect(draft).not.toHaveValue(/Jamison|[$]/)
+})
+for (const action of ['Postcard', 'Continue', 'Download card']) {
+  test(`an expired plan blocks the postcard at ${action}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-17T12:00:00-08:00'))
+    await page.goto('/')
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+    let downloads = 0
+    page.on('download', () => downloads++)
+    await click('Preview invite')
+    if (action !== 'Postcard') {
+      await click('Postcard')
+      await expect(page.getByRole('checkbox')).toBeVisible()
+      await page.getByRole('checkbox').check()
+    }
+    if (action === 'Download card') {
+      await click('Continue')
+      await expect(page.locator('dialog img')).toBeVisible()
+    }
+    await page.clock.setFixedTime(new Date('2026-12-18T17:01:00-08:00'))
+    await click(action)
+    await expect(page.getByRole('dialog')).toContainText('start time has passed')
+    await expect(page.locator('dialog img')).toHaveCount(0)
+    expect(downloads).toBe(0)
+  })
+}
+test('keep every filter and the way back to the plan within reach on small screens', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Explore', exact: true }).click()
+  const filters = page.getByRole('group', { name: 'Filter date ideas' })
+  expect(
+    await filters.getByRole('button').evaluateAll((nodes) =>
+      nodes
+        .filter((n) => {
+          const b = n.getBoundingClientRect()
+          return b.left < 0 || b.right > innerWidth || b.height < 44
+        })
+        .map((n) => n.textContent),
+    ),
+  ).toEqual([])
+  await filters.getByRole('button', { name: 'Outdoors' }).click()
+  await expect(page.locator('#discover article')).toHaveCount(3)
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  const back = page.getByRole('button', { name: 'My plan', exact: true })
+  await expect(back).toBeInViewport({ ratio: 1 })
+  await back.click()
+  await expect(page.locator('#title')).toBeFocused()
+})
+test('return to a current idea instead of proposing a duplicate or losing a pending edit', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click('Start later')
+  await click('Not now')
+  await click('Explore')
+  const current = page.locator('#discover').getByRole('button', { name: /Current plan: Books & pasta/i })
+  await expect(current).toContainText('Current plan')
+  await current.click()
+  await expect(page.locator('#title')).toBeInViewport()
+  await click('Review pending change')
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Start 30 minutes later')
+})
+test('How it works distinguishes bookmarks from downloaded postcards', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'How it works' }).click()
+  const help = page.getByRole('dialog', { name: 'How it works' })
+  await expect(help).toContainText('Remove bookmarks in Saved.')
+  await expect(help).toContainText('Delete downloaded postcards separately from your device.')
+  await expect(help).not.toContainText('Remove them in Saved.')
+})
+test('help pages keep a route home and explain the private postcard', async ({ page }) => {
+  for (const name of ['privacy', 'terms', 'support', 'feedback']) {
+    await page.goto('/' + name + '.html')
+    const link = page.getByRole('link', { name: 'LumaDate', exact: true })
+    await expect(link).toHaveAttribute('href', './')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 247, 239)')
+    if (name === 'privacy') await expect(page.getByRole('main')).toContainText('postcard')
+    await link.click()
+    await expect(page.locator('#stops')).toBeVisible()
+  }
+})
+test('a morning idea that already passed clearly marks the new day before approval', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T12:00:00-08:00'))
+  await page.goto('/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click('Edit plan')
+  await page.getByLabel('Date of plan').fill('2026-12-17')
+  await click('See options')
+  await page.locator('dialog .choice').first().click()
+  await click('Apply change')
+  await expect(page.locator('.meta')).toContainText('Thu, Dec 17')
+  await expect(page.locator('.meta button')).toHaveAccessibleName(
+    'Edit date and time: Thu, Dec 17 at 5:00 PM',
+  )
+  await click('Explore')
+  const coffee = page.getByRole('button', { name: /Preview Coffee & a walk/ })
+  await expect(coffee).toContainText('Fri, Dec 18')
+  await coffee.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Moves your plan from Thu, Dec 17 to Fri, Dec 18')
+  await expect(dialog).toContainText('Open to ideas')
+  await click('Not now')
+  await expect(page.locator('.meta')).toContainText('Thu, Dec 17')
+})
+test('a small phone can see the entire postcard above the download bar', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Preview invite', exact: true }).click()
+  await page.getByRole('button', { name: 'Postcard', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Before you continue')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  const img = page.getByRole('dialog').getByRole('img')
+  await expect(img).toBeVisible()
+  await img.evaluate((node) => (node as HTMLImageElement).decode())
+  const image = await img.boundingBox(),
+    bar = await page.locator('dialog .bar').boundingBox()
+  expect(image!.y + image!.height).toBeLessThanOrEqual(bar!.y)
+})
