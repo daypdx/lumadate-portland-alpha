@@ -70,5 +70,13 @@ export async function drawInvite(plan: Plan) {
     text(place, 270, y + 58, '600 40px "DM Sans"', ink, 740)
   })
   text('Want to go together? I’ll check the details first.', 56, 1290, 'italic 500 46px Newsreader', red)
-  return canvas.toDataURL('image/png')
+  // Prepare one bounded PNG before the next tap. Async canvas encoding sometimes
+  // held the preview for several seconds on this Mac, even after image decode.
+  const prefix = 'data:image/png;base64,'
+  const encoded = canvas.toDataURL('image/png')
+  if (!encoded.startsWith(prefix) || encoded.length === prefix.length) throw new Error('Postcard unavailable')
+  const binary = atob(encoded.slice(prefix.length))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return new File([bytes], `LumaDate-${plan.day}.png`, { type: 'image/png' })
 }

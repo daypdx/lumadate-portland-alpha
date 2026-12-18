@@ -7,7 +7,7 @@ async function fitsPage(page: Page) {
 test('illustrated guide keeps the current brief in reach through comparison', async ({ page }) => {
   await page.goto('/?mode=full')
   await expect(page.getByRole('img', { name: /bookstore/i })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Quick planner' })).toHaveAttribute('href', './')
+  await expect(page.getByRole('link', { name: 'Quick planner' })).toHaveAttribute('href', './#quick')
   const build = page.getByRole('button', { name: 'Build my plan' })
   await expect(build).toHaveCSS('color', 'rgb(255, 255, 255)')
   await build.click()

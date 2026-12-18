@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('guest opens a dated Portland itinerary above the fold', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   await expect(page.getByRole('heading', { name: 'Books & pasta' })).toBeVisible()
   await expect(page.getByText('Sample plan', { exact: true })).toBeVisible()
   const stops = page.locator('#stops li')
@@ -14,7 +14,7 @@ test('guest opens a dated Portland itinerary above the fold', async ({ page }) =
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
 })
 test('full planner lets the guest retry generation after declining', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   await page.getByRole('link', { name: 'Full planner' }).click()
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Build my plan')
@@ -31,7 +31,7 @@ test('full planner lets the guest retry generation after declining', async ({ pa
 })
 
 test('reversible indoor preview survives checking a place', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   const stops = page.locator('#stops')
   await click('Keep it indoors')
@@ -55,7 +55,7 @@ test('reversible indoor preview survives checking a place', async ({ page }) => 
   await expect(page.locator('.meta')).not.toContainText('$78')
 })
 test('swap a single stop then adjust a date and compare options', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   const dialog = page.getByRole('dialog')
   const stops = page.locator('#stops')
@@ -95,7 +95,7 @@ test('routes and private drafts use the accepted plan; recover from cancellation
   page,
 }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
-  await page.goto('/')
+  await page.goto('/#quick')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Keep it indoors')
   await click('Apply change')
@@ -119,7 +119,7 @@ test('routes and private drafts use the accepted plan; recover from cancellation
   await expect(page.getByRole('dialog')).toContainText('manually')
 })
 test('only saves with consent; reload, reopen, and remove a bookmark', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Start later')
   await click('Apply change')
@@ -148,7 +148,7 @@ test('blocked storage leaves the current plan usable', async ({ page }) => {
         },
       })
   })
-  await page.goto('/')
+  await page.goto('/#quick')
   await page.getByRole('button', { name: 'Save plan', exact: true }).click()
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Continue' }).click()
@@ -208,7 +208,7 @@ test('copy uses the current public itinerary after explicit approval', async ({ 
       },
     }),
   )
-  await page.goto('/')
+  await page.goto('/#quick')
   await page.getByRole('button', { name: 'Preview invite' }).click()
   const before = await page.getByLabel('Invitation text').inputValue()
   await page.getByRole('button', { name: 'Copy invite' }).click()
@@ -220,10 +220,10 @@ test('copy uses the current public itinerary after explicit approval', async ({ 
 })
 
 test('save intent never removes the same bookmark saved in a second tab', async ({ page, context }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   await page.getByRole('button', { name: 'Save plan', exact: true }).click()
   const other = await context.newPage()
-  await other.goto('/')
+  await other.goto('/#quick')
   await other.getByRole('button', { name: 'Save plan', exact: true }).click()
   await other.getByRole('checkbox').check()
   await other.getByRole('button', { name: 'Continue' }).click()
@@ -246,7 +246,7 @@ test('an invitation expiring during approval cannot be copied', async ({ page })
       },
     }),
   )
-  await page.goto('/')
+  await page.goto('/#quick')
   await page.getByRole('button', { name: 'Preview invite' }).click()
   await page.getByRole('button', { name: 'Copy invite' }).click()
   await page.getByRole('checkbox').check()
@@ -277,7 +277,7 @@ test('full planner reports a quota failure on the very first failed save', async
 })
 
 test('returning from a pending swap remembers the original stop', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   const dialog = page.getByRole('dialog')
   await page.getByRole('button', { name: /Jamison/ }).click()
   await page.getByRole('button', { name: 'Swap this stop' }).click()

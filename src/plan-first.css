@@ -1356,5 +1356,20 @@ dialog::backdrop {
   display: block;
   box-shadow: 0 2px 20px #1a332a18;
   border: 1px solid var(--rule);
-  margin: 14px auto 18px;
+  margin: 12px auto 8px;
+}
+.postcard { -webkit-touch-callout: default; }
+.card-help { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.panelbody .card-help .hint { margin:0; line-height:1.35; }
+.card-link { flex-shrink:0; font-size:14px; gap:4px; color:var(--pine); text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:365px) {
+  .card-link { font-size:13px }
+  .card-link svg { display:none }
+}
+@media(max-height:820px) {
+  .panelbody:has(.postcard) { padding-bottom:10px; }
+  .panelbody:has(.postcard) h2 { margin:0 0 8px; font-size:28px; }
+  .panelbody:has(.postcard) .switch { margin-bottom:8px; }
+  .postcard { width:min(100%,40dvh, max(150px, calc(74dvh - 258px))); margin-block:6px; }
+  dialog:has(.postcard) .bar { padding-block:8px max(8px, env(safe-area-inset-bottom)); }
 }

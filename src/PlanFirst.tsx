@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import Welcome from './Welcome'
+import Discover from './discover/Discover'
 import { Invitation } from './Invitation'
 import {
   activeDate,
@@ -56,7 +58,57 @@ type Suggestion = {
 const quickLabels = { indoors: 'Keep it indoors', less: 'Spend less', later: 'Start later' }
 const external = { target: '_blank', rel: 'noopener noreferrer' }
 
+type Page = 'welcome' | 'quick' | 'portland'
+function currentPage(): Page {
+  if (location.hash === '#portland') return 'portland'
+  if (['#quick', '#guided', '#ideas', '#board', '#discover'].includes(location.hash)) return 'quick'
+  return 'welcome'
+}
+
 export default function PlanFirst() {
+  const [page, setPage] = useState(currentPage)
+  // Don't mount a planner on first arrival. Keep visited workspaces alive across Back/Forward.
+  const [visited, setVisited] = useState({ quick: page === 'quick', portland: page === 'portland' })
+  const previous = useRef(page)
+  function navigate() {
+    const next = currentPage()
+    if (next !== 'welcome') setVisited((seen) => ({ ...seen, [next]: true }))
+    setPage(next)
+  }
+  useEffect(() => {
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+  useLayoutEffect(() => {
+    if (page === previous.current) return
+    previous.current = page
+    window.scrollTo(0, 0)
+    const selector =
+      page === 'welcome' ? '.welcome-action a' : page === 'portland' ? '.ds-lead h1' : '#title'
+    if (!document.querySelector('dialog[open]'))
+      document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
+  }, [page])
+  function change(next: 'quick' | 'portland') {
+    history.replaceState(null, '', '#' + next)
+    navigate()
+  }
+  return (
+    <>
+      {page === 'welcome' && <Welcome />}
+      {visited.quick && (
+        <div hidden={page !== 'quick'}>
+          <QuickHome visible={page === 'quick'} discover={() => change('portland')} />
+        </div>
+      )}
+      {visited.portland && (
+        <div hidden={page !== 'portland'}>
+          <Discover visible={page === 'portland'} back={() => change('quick')} />
+        </div>
+      )}
+    </>
+  )
+}
+function QuickHome({ discover, visible }: { discover: () => void; visible: boolean }) {
   const [plan, setPlan] = useState(() => sample())
   const [example, setExample] = useState(true)
   const [previous, setPrevious] = useState<{ plan: Plan; example: boolean } | null>(null)
@@ -276,7 +328,9 @@ export default function PlanFirst() {
                 })}
               </div>
             ) : (
-              <p className="reason">No other stop fits this spot. Try a different budget or mood.</p>
+              <p className="reason">
+                No other stop fits this spot. Try a different budget or mood.
+              </p>
             )}
           </Sheet>
         )
@@ -326,7 +380,9 @@ export default function PlanFirst() {
             <p>{detail}</p>
             <Stops plan={next} />
             <div className="diff">
-              {total(next) === total(plan) ? cost(plan) : `~$${total(plan)} → ~$${total(next)} for two`}
+              {total(next) === total(plan)
+                ? cost(plan)
+                : `~$${total(plan)} → ~$${total(next)} for two`}
             </div>
             <p className="hint">
               {date(next)} · {time(next.start)} – {time(next.start + next.length)} ·{' '}
@@ -352,8 +408,8 @@ export default function PlanFirst() {
             <p>Meet at the first public stop. Check walking times before you go.</p>
             <Stops plan={plan} addresses />
             <p className="hint">
-              This is a stop list, not live directions. Opening Google Maps shares the public stops with
-              Google.
+              This is a stop list, not live directions. Opening Google Maps shares the public stops
+              with Google.
             </p>
           </Sheet>
         )
@@ -364,7 +420,9 @@ export default function PlanFirst() {
             allowed={allowed}
             close={close}
             expired={() => {
-              setError('The start time has passed. Choose a future date before sharing the invitation.')
+              setError(
+                'The start time has passed. Choose a future date before sharing the invitation.',
+              )
               show('error')
             }}
           />
@@ -419,7 +477,9 @@ export default function PlanFirst() {
                 </button>
               </div>
             ))}
-            <p className="hint">Looking for a plan from the full planner? Its saved list is separate.</p>
+            <p className="hint">
+              Looking for a plan from the full planner? Its saved list is separate.
+            </p>
             <div className="links">
               <a href="?mode=full">
                 Open full planner <Icon name="arrow" />
@@ -440,8 +500,8 @@ export default function PlanFirst() {
             }
           >
             <p>
-              This browser’s storage is blocked or full. You can still review the plan and preview an
-              invitation.
+              This browser’s storage is blocked or full. You can still review the plan and preview
+              an invitation.
             </p>
           </Sheet>
         )
@@ -449,13 +509,14 @@ export default function PlanFirst() {
         return (
           <Sheet label="Meet in public" title="Planning safely" close={close}>
             <p>
-              Meet at the public entrance of {names(plan)[0]}. Share your plans with someone you trust,
-              arrange your own way home, and check the route in advance.
+              Meet at the public entrance of {names(plan)[0]}. Share your plans with someone you
+              trust, arrange your own way home, and check the route in advance.
             </p>
             <Stops plan={plan} addresses />
             <p>
-              If you need to leave, go to a staffed public place and call someone you trust. If you’re in
-              immediate danger in the U.S., call 911. LumaDate cannot call or alert anyone.
+              If you need to leave, go to a staffed public place and call someone you trust. If
+              you’re in immediate danger in the U.S., call 911. LumaDate cannot call or alert
+              anyone.
             </p>
           </Sheet>
         )
@@ -472,22 +533,22 @@ export default function PlanFirst() {
             }
           >
             <p className="tip">
-              <b>Start with an example.</b>Set a Portland neighborhood, date, time, budget and mood. Tap
-              any stop for its address or to swap it.
+              <b>Start with an example.</b>Set a Portland neighborhood, date, time, budget and mood.
+              Tap any stop for its address or to swap it.
             </p>
             <p className="tip">
-              <b>Preview first.</b>Suggestions use local rules, not live AI. A new suggestion replaces
-              the pending one, not the plan. Apply it or come back later.
+              <b>Preview first.</b>Suggestions use local rules, not live AI. A new suggestion
+              replaces the pending one, not the plan. Apply it or come back later.
             </p>
             <p className="tip">
-              <b>Verify before going.</b>Use public meeting points. Check prices, menus, availability,
-              hours, daylight, weather and travel times. LumaDate does not book, reserve, pay, message,
-              or call.
+              <b>Verify before going.</b>Use public meeting points. Check prices, menus,
+              availability, hours, daylight, weather and travel times. LumaDate does not book,
+              reserve, pay, message, or call.
             </p>
             <p className="tip">
-              <b>Save on this device.</b>Only bookmarked quick plans persist here. Remove bookmarks in
-              Saved. Delete downloaded postcards separately from your device. The full planner has its
-              own list and more preferences.
+              <b>Save on this device.</b>Quick bookmarks and optional Discovery history stay on this
+              browser. Remove bookmarks in Saved. Delete downloaded postcards separately from your
+              device. The full planner has its own list and more preferences.
             </p>
             <div className="links">
               <a href="font-licenses.txt" {...external}>
@@ -523,8 +584,18 @@ export default function PlanFirst() {
         <section id="board" aria-labelledby="title">
           <div className="left-page">
             <div className="print-face" key={imageFor(plan.stops)}>
-              <img width="1440" height="1080" alt="" src={imageFor(plan.stops)} fetchPriority="high" />
-              <button className="pocket" aria-label="Open pocket guide" onClick={() => show('guide')}>
+              <img
+                width="1440"
+                height="1080"
+                alt=""
+                src={imageFor(plan.stops)}
+                fetchPriority="high"
+              />
+              <button
+                className="pocket"
+                aria-label="Open pocket guide"
+                onClick={() => show('guide')}
+              >
                 <Icon name="book" size={17} />
                 Pocket guide
               </button>
@@ -671,6 +742,13 @@ export default function PlanFirst() {
             )
           }
         />
+        <div className="ds-switch">
+          <button onClick={discover}>
+            <Icon name="pin" />
+            Discover Portland
+          </button>
+          <span>Quick planner · separate plan</span>
+        </div>
         <footer>
           <span>Portland controlled alpha</span>
           <nav aria-label="More">
@@ -688,7 +766,7 @@ export default function PlanFirst() {
           </nav>
         </footer>
       </main>
-      {overlay()}
+      {visible && overlay()}
       <div role="status" id="status">
         {notice}
       </div>

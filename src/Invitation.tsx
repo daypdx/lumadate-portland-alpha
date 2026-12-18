@@ -1,11 +1,20 @@
-import { useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { activeDate, invite, type Plan } from './evening'
 import { Consent, Sheet } from './PlannerSheet'
 import { PlanIcon as Icon } from './PlanIcon'
 import { drawInvite } from './postcard'
 
-type InviteAction = 'copy' | 'preview' | 'download'
+type InviteAction = 'copy' | 'preview' | 'share'
+type Card = { file: File; url: string; shareable: boolean }
+
+function canShare(file: File) {
+  try {
+    return typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }) === true
+  } catch {
+    return false
+  }
+}
 
 export function Invitation({
   plan,
@@ -20,7 +29,17 @@ export function Invitation({
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const [status, setStatus] = useState('')
-  const [art, setArt] = useState('')
+  const [art, setArt] = useState<Card | null>(null)
+  const [sharing, setSharing] = useState(false)
+  const live = useRef(false)
+  const picture = useRef('')
+  useLayoutEffect(() => {
+    live.current = true
+    return () => {
+      live.current = false
+      if (picture.current) URL.revokeObjectURL(picture.current)
+    }
+  }, [])
   const [mode, setMode] = useState<'text' | 'card'>('text')
   const [pending, setPending] = useState<InviteAction | null>(null)
   const [loading, load] = useState(false)
@@ -33,7 +52,11 @@ export function Invitation({
     load(true)
     setFailed(false)
     try {
-      setArt(await drawInvite(plan))
+      const file = await drawInvite(plan)
+      if (!live.current) return
+      if (!activeDate(plan)) return expired()
+      picture.current = URL.createObjectURL(file)
+      setArt({ file, url: picture.current, shareable: canShare(file) })
     } catch {
       setFailed(true)
     } finally {
@@ -50,15 +73,22 @@ export function Invitation({
       return
     }
     if (action === 'preview') return preview()
-    if (action === 'download') {
-      if (!art) return
-      const link = document.createElement('a')
-      link.href = art
-      link.download = `LumaDate-${plan.day}.png`
-      document.body.append(link)
-      link.click()
-      link.remove()
-      setStatus('Download requested. Nothing was sent.')
+    if (action === 'share') {
+      if (!art?.shareable || sharing) return
+      setSharing(true)
+      try {
+        // Keep the share call in this tap, with only the reviewed PNG.
+        await navigator.share({ files: [art.file] })
+        setStatus('Check your chosen app or sharing options to confirm.')
+      } catch (error) {
+        setStatus(
+          error instanceof Error && error.name === 'AbortError'
+            ? 'Sharing closed. Your postcard is still here.'
+            : 'Sharing unavailable. Download the card or press and hold the image.',
+        )
+      } finally {
+        setSharing(false)
+      }
       return
     }
     const input = field.current
@@ -87,6 +117,23 @@ export function Invitation({
         }}
       />
     )
+  const download = art && (
+    <a
+      className={art.shareable ? 'card-link' : 'main'}
+      href={art.url}
+      download={art.file.name}
+      onClick={(event) => {
+        if (!allowed.current || sharing || !activeDate(plan)) {
+          event.preventDefault()
+          if (!activeDate(plan)) expired()
+          return
+        }
+        setStatus('Download requested. Check Downloads or press and hold the image.')
+      }}
+    >
+      Download card <Icon name="download" size={17} />
+    </a>
+  )
   return (
     <Sheet
       label="Private draft"
@@ -97,19 +144,24 @@ export function Invitation({
           <button className="alt" onClick={close}>
             Close draft
           </button>
-          <button
-            className="main"
-            disabled={card && !art}
-            onClick={() => void perform(card ? 'download' : 'copy')}
-          >
-            {card ? 'Download card' : 'Copy invite'}
-            <Icon name={card ? 'download' : 'copy'} size={17} />
-          </button>
+          {card && art && !art.shareable ? (
+            download
+          ) : (
+            <button
+              className="main"
+              disabled={card && (!art || sharing)}
+              onClick={() => void perform(card ? 'share' : 'copy')}
+            >
+              {card ? 'Save or share' : 'Copy invite'}
+              <Icon name={card ? 'share' : 'copy'} size={17} />
+            </button>
+          )}
         </>
       }
     >
       <div className="switch" role="group" aria-label="Invitation format">
         <button
+          disabled={sharing}
           aria-pressed={!card}
           onClick={() => {
             setMode('text')
@@ -118,13 +170,13 @@ export function Invitation({
         >
           Text invite
         </button>
-        <button aria-pressed={card} onClick={() => void perform('preview')}>
+        <button disabled={sharing} aria-pressed={card} onClick={() => void perform('preview')}>
           Postcard
         </button>
       </div>
       {card ? (
         art ? (
-          <img className="postcard" alt={invite(plan)} src={art} />
+          <img className="postcard" alt={invite(plan)} src={art.url} />
         ) : (
           <p role="status">
             {failed
@@ -135,15 +187,26 @@ export function Invitation({
       ) : (
         <>
           <p>Only the public stops and timing are in the draft. Your budget stays private.</p>
-          <textarea ref={field} rows={6} aria-label="Invitation text" value={invite(plan)} readOnly />
+          <textarea
+            ref={field}
+            rows={6}
+            aria-label="Invitation text"
+            value={invite(plan)}
+            readOnly
+          />
         </>
       )}
-      <p role="status" className="hint">
-        {status ||
-          (card
-            ? 'PNG with public places and times only. Download it to share yourself.'
-            : 'Nothing is sent. Copy the text and edit it in your own messages.')}
-      </p>
+      <div className={card && art ? 'card-help' : undefined}>
+        <p role="status" className="hint">
+          {status ||
+            (card
+              ? art
+                ? 'Press and hold the image to see save options.'
+                : 'PNG with public places and times only.'
+              : 'Nothing is sent. Copy the text and edit it in your own messages.')}
+        </p>
+        {card && art?.shareable && download}
+      </div>
     </Sheet>
   )
 }

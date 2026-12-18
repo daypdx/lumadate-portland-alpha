@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('Portland guide: move between the current itinerary and illustrated discovery', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   await expect(page.getByRole('navigation', { name: 'Planner' })).toBeVisible()
   await expect(page.getByText('LumaDate', { exact: true }).first()).toBeVisible()
   await page.getByRole('button', { name: 'Explore', exact: true }).click()
@@ -13,7 +13,7 @@ test('Portland guide: move between the current itinerary and illustrated discove
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
 })
 test('filter day trips and try an illustrated date before replacing the plan', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   const gallery = page.locator('#discover')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Explore')
@@ -43,7 +43,7 @@ test('filter day trips and try an illustrated date before replacing the plan', a
   ).toBeGreaterThan(900)
 })
 test('open pocket guide follows the accepted stops and never needs location', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Open pocket guide')
   const sheet = page.getByRole('dialog')
@@ -66,7 +66,7 @@ test('open pocket guide follows the accepted stops and never needs location', as
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
 })
 test('postcard uses the accepted public plan and downloads only after review', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Keep it indoors')
   await click('Apply change')
@@ -94,7 +94,7 @@ test('postcard uses the accepted public plan and downloads only after review', a
   await expect(image).toHaveJSProperty('naturalWidth', 1080)
   await expect(image).toHaveJSProperty('naturalHeight', 1350)
   expect(downloads).toBe(0)
-  const [file] = await Promise.all([page.waitForEvent('download'), click('Download card')])
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download card' }).click()])
   expect(file.suggestedFilename()).toMatch(/^LumaDate-.*[.]png$/)
   expect(await file.failure()).toBeNull()
   expect(downloads).toBe(1)
@@ -104,7 +104,7 @@ test('postcard uses the accepted public plan and downloads only after review', a
 for (const action of ['Postcard', 'Continue', 'Download card']) {
   test(`an expired plan blocks the postcard at ${action}`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-17T12:00:00-08:00'))
-    await page.goto('/')
+    await page.goto('/#quick')
     const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
     let downloads = 0
     page.on('download', () => downloads++)
@@ -119,7 +119,8 @@ for (const action of ['Postcard', 'Continue', 'Download card']) {
       await expect(page.locator('dialog img')).toBeVisible()
     }
     await page.clock.setFixedTime(new Date('2026-12-18T17:01:00-08:00'))
-    await click(action)
+    if (action === 'Download card') await page.getByRole('link', { name: action }).click()
+    else await click(action)
     await expect(page.getByRole('dialog')).toContainText('start time has passed')
     await expect(page.locator('dialog img')).toHaveCount(0)
     expect(downloads).toBe(0)
@@ -129,7 +130,7 @@ test('keep every filter and the way back to the plan within reach on small scree
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('/')
+  await page.goto('/#quick')
   await page.getByRole('button', { name: 'Explore', exact: true }).click()
   const filters = page.getByRole('group', { name: 'Filter date ideas' })
   expect(
@@ -153,7 +154,7 @@ test('keep every filter and the way back to the plan within reach on small scree
 test('return to a current idea instead of proposing a duplicate or losing a pending edit', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Start later')
   await click('Not now')
@@ -166,7 +167,7 @@ test('return to a current idea instead of proposing a duplicate or losing a pend
   await expect(page.getByRole('dialog')).toHaveAccessibleName('Start 30 minutes later')
 })
 test('How it works distinguishes bookmarks from downloaded postcards', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#quick')
   await page.getByRole('button', { name: 'How it works' }).click()
   const help = page.getByRole('dialog', { name: 'How it works' })
   await expect(help).toContainText('Remove bookmarks in Saved.')
@@ -181,14 +182,14 @@ test('help pages keep a route home and explain the private postcard', async ({ p
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 247, 239)')
     if (name === 'privacy') await expect(page.getByRole('main')).toContainText('postcard')
     await link.click()
-    await expect(page.locator('#stops')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Plan our date' })).toBeVisible()
   }
 })
 test('a morning idea that already passed clearly marks the new day before approval', async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2026-12-17T12:00:00-08:00'))
-  await page.goto('/')
+  await page.goto('/#quick')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('Edit plan')
   await page.getByLabel('Date of plan').fill('2026-12-17')
@@ -211,7 +212,7 @@ test('a morning idea that already passed clearly marks the new day before approv
 })
 test('a small phone can see the entire postcard above the download bar', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('/')
+  await page.goto('/#quick')
   await page.getByRole('button', { name: 'Preview invite', exact: true }).click()
   await page.getByRole('button', { name: 'Postcard', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveAccessibleName('Before you continue')

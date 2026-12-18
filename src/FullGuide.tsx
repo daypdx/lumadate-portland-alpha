@@ -26,7 +26,7 @@ export function GuideHeader({ saved, onSaved, onHome }: {
         </button>
       ) : <StudioBrand />}
       <span className="guide-edition">Full planner</span>
-      <a className="quick-link" href="./">Quick planner <PlanIcon name="ext" size={16} /></a>
+      <a className="quick-link" href="./#quick">Quick planner <PlanIcon name="ext" size={16} /></a>
       {onSaved && (
         <button type="button" className="saved-link" onClick={onSaved}>
           <PlanIcon name="save" size={17} />Saved ({saved})
